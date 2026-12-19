@@ -225,6 +225,49 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 - [ ] Create the Contentful space and three content types; import the seed brand and claims by script
 - [ ] Brand page reads from Contentful and renders
 
+#### Day 1 acceptance criteria
+
+**1. Spec and `CLAUDE.md` reviewed**
+
+- `CLAUDE.md` Commands section matches the real scaffold: commands that exist are listed as available, and planned ones are marked with the day they land.
+- Each Day 1 item below has acceptance criteria that can be checked by running a command or opening a URL.
+- Open decisions that block Day 1 are written down in §8 (resolved, or with a default chosen).
+
+**2. Next.js app on GitHub and Vercel**
+
+- The app uses the App Router, TypeScript strict mode and Tailwind (already scaffolded).
+- `package.json` has a `typecheck` script (`tsc --noEmit`). `npm run typecheck`, `npm run lint` and `npm run build` all pass locally with no errors.
+- The create-next-app boilerplate is gone: `/` shows a minimal ClaimSafe landing page linking to `/lumiprex`, and the README describes the project instead of the template.
+- `main` is pushed to `github.com/jerryliu-playground/claimsafe`.
+- The repo is connected to Vercel: pushing to `main` deploys to production, and a PR gets a preview URL.
+- The four Contentful variables from `CLAUDE.md` are set in Vercel (production and preview) and in a local `.env.local`, which is not committed. `ANTHROPIC_API_KEY` can wait until Day 2.
+- A `.env.example` listing every variable name with empty values is committed.
+
+**3. Contentful space, content types and seed import**
+
+- A Contentful space (free plan) exists, using the `master` environment unless decided otherwise.
+- `npm run seed` creates or updates three content types matching §4.1:
+  - `approvedClaim`: `claimId` (short text, required, unique), `text` (long text, required), `source` (short text, required), `requiresSafetyInfo` (boolean, required).
+  - `contentSection`: `heading` (short text, required), `body` (long text, required, plain text), `claimIds` (references to `approvedClaim`, many).
+  - `brandPage`: `title` (short text, required), `slug` (short text, required, unique), `sections` (references to `contentSection`, many, ordered), `safetyInfo` (long text), `status` (short text, one of `draft`, `approved`, `published`).
+- The script imports the five claims from `seed/approved-claims.json` and one `brandPage` with slug `lumiprex`. Its content is the approved copy from §6 Step 6 (two sections, safety info from `safetyInfoTemplate`), stored in a new seed file `seed/brand-page-lumiprex.json`. Every section references the claims its sentences rely on.
+- All imported entries are published, so the Delivery API returns them.
+- Running `npm run seed` twice leaves the same content as running it once: entries are matched by a stable ID (for example `claim-C1`, `page-lumiprex`) and updated in place, never duplicated.
+- The script reads credentials from env variables, exits non-zero with a clear message if any is missing, and prints what it created or updated.
+- The seed data loader validates the seed files with zod schemas from `lib/schema/` before it calls Contentful, and invalid seed data fails the script.
+
+**4. Brand page reads from Contentful and renders**
+
+- `/lumiprex` is a server component that fetches the `brandPage` with slug `lumiprex` through the Delivery API, resolving the linked sections in the same request (`include` depth ≥ 1).
+- The Delivery client lives in `lib/contentful/` and is server-only: importing it from a client component fails the build (`import "server-only"`). No Contentful token appears in the client bundle.
+- The response is parsed with zod into a typed `BrandPage` shape. If the entry is missing, the route returns a 404 (`notFound()`). If the data is malformed, the page shows an error state, not a crash with a stack trace.
+- The page renders the title as the only `<h1>`, each section as an `<h2>` with its body, and an "Important safety information" section whenever `safetyInfo` is set.
+- A visible "Demo project. Product and content are fictional." notice is on every render.
+- Caching works with `cacheComponents`: the fetch uses `"use cache"` with a time-based `cacheLife` (for example a few minutes), so a Contentful edit appears without a redeploy. On-demand revalidation stays a stretch item.
+- The page ships no client JavaScript of its own (no `"use client"` in its tree).
+- Accessibility: semantic landmarks (`<main>`, `<header>`, `<footer>`), text contrast at least WCAG AA, readable on a 375px-wide viewport.
+- The text on `/lumiprex` in the Vercel production deployment matches §6 Step 6.
+
 **Day 2 — Generation, compliance, approval (~6–7 h)**
 
 - [ ] Editor page and brief form

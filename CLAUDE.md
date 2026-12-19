@@ -40,14 +40,21 @@ Update this section if the real layout diverges.
 
 ## Commands
 
-Fill these in once the project is scaffolded.
+Scaffold: Next.js 16.5 (App Router, Turbopack, `cacheComponents: true`), React 19.3, Tailwind 4, ESLint 10 flat config (`eslint.config.mjs`), TypeScript strict. Next 16 differs from older versions: read the guide in `node_modules/next/dist/docs/` before using an unfamiliar API (see `AGENTS.md`).
 
-- `npm run dev` — local dev server
-- `npm run typecheck`
-- `npm run lint`
-- `npm test` — unit tests (rules layer, no API calls)
-- `npm run eval` — run evals (calls the model; costs credits)
-- `npm run seed` — import `seed/` into Contentful
+Available now:
+
+- `npm run dev` — local dev server at http://localhost:3000
+- `npm run build` — production build (also catches server/client boundary and caching errors)
+- `npm run start` — serve the production build
+- `npm run lint` — ESLint (`eslint` with `next/core-web-vitals` + `next/typescript`)
+- `npm run typecheck` — `tsc --noEmit`
+
+Planned (script not added yet; add it to `package.json` when the feature lands):
+
+- `npm run seed` — create content types and import `seed/` into Contentful via the Management API (Day 1)
+- `npm test` — Vitest unit tests (rules layer, no API calls) (Day 2)
+- `npm run eval` — run `evals/` (calls the model; costs credits) (Day 3)
 
 ## Conventions
 

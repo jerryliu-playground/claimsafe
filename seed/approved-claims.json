@@ -35,5 +35,5 @@
     }
   ],
   "bannedTerms": ["cure", "cures", "guaranteed", "100%", "completely", "permanently", "no side effects"],
-  "safetyInfoTemplate": "Important safety information: The most common side effects are injection-site reactions and constipation. Talk to your doctor about all your medical conditions and medicines before starting Lumiprex. This is a fictional demo; this product does not exist."
+  "safetyInfoTemplate": "The most common side effects are injection-site reactions and constipation. Talk to your doctor about all your medical conditions and medicines before starting Lumiprex. This is a fictional demo; this product does not exist."
 }

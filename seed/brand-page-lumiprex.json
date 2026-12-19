@@ -1,0 +1,19 @@
+{
+  "_note": "Fictional demo data. The approved Lumiprex home page from SPEC §6 Step 6. safetyInfo must equal safetyInfoTemplate in approved-claims.json (checked by seed/load.ts).",
+  "title": "Fewer migraine days. More of your own time.",
+  "slug": "lumiprex",
+  "status": "published",
+  "sections": [
+    {
+      "heading": "What Lumiprex can do for you",
+      "body": "Lumiprex is used to help prevent migraine in adults. In a clinical trial, patients had an average of 4.2 fewer migraine days a month. Some patients saw fewer migraine days within the first month of treatment.",
+      "claimIds": ["C4", "C1", "C3"]
+    },
+    {
+      "heading": "Fits into your life",
+      "body": "One injection a month, done at home. Talk to your doctor about whether Lumiprex is right for you.",
+      "claimIds": ["C2"]
+    }
+  ],
+  "safetyInfo": "The most common side effects are injection-site reactions and constipation. Talk to your doctor about all your medical conditions and medicines before starting Lumiprex. This is a fictional demo; this product does not exist."
+}

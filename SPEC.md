@@ -222,7 +222,7 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 
 - [ ] Review this spec and `CLAUDE.md` with Claude Code; add acceptance criteria per feature if missing
 - [ ] Create the Next.js app (App Router, TypeScript, Tailwind), push to GitHub, connect Vercel
-- [ ] Create the Contentful space and three content types; import the seed brand and claims by script
+- [x] Create the Contentful space and three content types; import the seed brand and claims by script
 - [ ] Brand page reads from Contentful and renders
 
 #### Day 1 acceptance criteria

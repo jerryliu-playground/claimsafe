@@ -31,8 +31,9 @@ lib/
   compliance/
     rules.ts           deterministic checks (no network)
     review.ts          AI review layer
-  contentful/          delivery + management clients
-seed/                  fictional claims, banned terms, brief; import script
+  contentful/          content model (content-model.ts), delivery + management clients
+seed/                  fictional claims, banned terms, brief, brand page; load.ts validates them
+scripts/               seed.ts (Contentful import)
 evals/                 cases.json, runner, scoring
 ```
 
@@ -49,10 +50,10 @@ Available now:
 - `npm run start` — serve the production build
 - `npm run lint` — ESLint (`eslint` with `next/core-web-vitals` + `next/typescript`)
 - `npm run typecheck` — `tsc --noEmit`
+- `npm run seed` — create/update the content types and import `seed/` into Contentful (Management API; reads `.env.local`). Safe to re-run: stable IDs, unchanged items skipped. The management token must be granted access to the space's organization, or every call fails with `OrganizationAccessGrantRequired`.
 
 Planned (script not added yet; add it to `package.json` when the feature lands):
 
-- `npm run seed` — create content types and import `seed/` into Contentful via the Management API (Day 1)
 - `npm test` — Vitest unit tests (rules layer, no API calls) (Day 2)
 - `npm run eval` — run `evals/` (calls the model; costs credits) (Day 3)
 

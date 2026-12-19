@@ -7,9 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
+    "contentful-management": "^12.21.3",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

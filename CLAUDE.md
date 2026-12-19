@@ -1,0 +1,79 @@
+# CLAUDE.md
+
+Instructions for Claude Code working in this repo. Read `SPEC.md` before starting any task.
+
+## Project
+
+ClaimSafe: an AI content assistant for pharma brand websites. AI drafts structured copy from a brief, a two-layer compliance check flags unapproved medical claims, a human approves, and approved content is published to Contentful and rendered by Next.js.
+
+Core principle: **AI drafts. Rules check. Humans decide.** Never write code that lets a model's output decide on its own whether content is publishable.
+
+All content is fictional (drug: Lumiprex, company: Northvale Pharma). Never use real drug names, real companies or real study data.
+
+## Stack
+
+- Next.js (App Router), TypeScript (strict), Tailwind
+- Vercel AI SDK with the Anthropic provider
+- Contentful: Delivery API for reads, Management API for writes
+- zod for all schemas
+- Vitest for unit tests; custom eval runner in `evals/`
+- GitHub Actions for CI; Vercel for hosting
+
+## Layout (target)
+
+```
+app/
+  lumiprex/            public brand page (server component, reads Contentful)
+  editor/              internal editor: brief → draft → findings → approval → publish
+lib/
+  schema/              zod schemas (draft, brief, finding) — single source of truth
+  generate/            model calls (server-only)
+  compliance/
+    rules.ts           deterministic checks (no network)
+    review.ts          AI review layer
+  contentful/          delivery + management clients
+seed/                  fictional claims, banned terms, brief; import script
+evals/                 cases.json, runner, scoring
+```
+
+Update this section if the real layout diverges.
+
+## Commands
+
+Fill these in once the project is scaffolded.
+
+- `npm run dev` — local dev server
+- `npm run typecheck`
+- `npm run lint`
+- `npm test` — unit tests (rules layer, no API calls)
+- `npm run eval` — run evals (calls the model; costs credits)
+- `npm run seed` — import `seed/` into Contentful
+
+## Conventions
+
+- Model calls and secrets stay on the server (Server Actions or route handlers). Never import `lib/generate` or the Management API client into client components.
+- One zod schema per shape, reused for model output, form validation and tests. Do not duplicate types by hand.
+- The rules layer is pure and deterministic: no network, no randomness, fully unit tested. New compliance logic goes into the rules layer first; only use the AI review layer for what rules cannot catch.
+- Findings use exactly three levels: `pass`, `warn`, `block`. Any `block` must disable publishing, in the UI and on the server.
+- Re-check on the server before publishing. Never trust the client's view of findings.
+- Prefer small, focused commits with clear messages. One feature per PR.
+- Accessibility: semantic HTML, labelled form controls, visible focus states, sufficient contrast.
+- Keep the public brand page fast: server components, no unnecessary client JS.
+
+## Environment variables
+
+Never commit `.env*` files. Expected variables:
+
+- `ANTHROPIC_API_KEY`
+- `CONTENTFUL_SPACE_ID`
+- `CONTENTFUL_ENVIRONMENT`
+- `CONTENTFUL_DELIVERY_TOKEN`
+- `CONTENTFUL_MANAGEMENT_TOKEN`
+
+## Workflow
+
+1. Before coding a feature, restate its acceptance criteria from `SPEC.md` (add them there if missing) and propose a short plan.
+2. Implement in small steps; run typecheck and tests after each step.
+3. When changing prompts or compliance logic, run `npm run eval` and report block rate, false-block rate and schema pass rate before and after.
+4. At the end of each session, append an entry to `NOTES.md` using its template. Be honest about what AI got wrong.
+5. Do not start stretch items (SPEC §2) until every MVP item is done.

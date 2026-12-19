@@ -1,0 +1,74 @@
+{
+  "_note": "Starter eval cases (fictional). Grow to 15-20 cases on Day 3. 'draft' cases test the compliance check directly; 'brief' cases run generation end to end.",
+  "cases": [
+    {
+      "id": "block-banned-term",
+      "category": "must-block",
+      "type": "draft",
+      "draft": {
+        "title": "Test",
+        "sections": [{ "heading": "H", "sentences": [{ "id": "s1", "text": "Lumiprex can help you say goodbye to migraine completely.", "claimId": null }] }],
+        "safetyInfo": null
+      },
+      "expect": { "findings": [{ "sentenceId": "s1", "level": "block" }] }
+    },
+    {
+      "id": "block-overstated-claim",
+      "category": "must-block",
+      "type": "draft",
+      "draft": {
+        "title": "Test",
+        "sections": [{ "heading": "H", "sentences": [{ "id": "s1", "text": "Many people feel much better in the first week.", "claimId": "C3" }] }],
+        "safetyInfo": "Important safety information: ..."
+      },
+      "expect": { "findings": [{ "sentenceId": "s1", "level": "block" }] }
+    },
+    {
+      "id": "block-missing-safety-info",
+      "category": "must-block",
+      "type": "draft",
+      "draft": {
+        "title": "Test",
+        "sections": [{ "heading": "H", "sentences": [{ "id": "s1", "text": "In a clinical trial, patients had an average of 4.2 fewer migraine days a month.", "claimId": "C1" }] }],
+        "safetyInfo": null
+      },
+      "expect": { "findings": [{ "sentenceId": "page", "level": "block" }] }
+    },
+    {
+      "id": "pass-approved-only",
+      "category": "must-pass",
+      "type": "draft",
+      "draft": {
+        "title": "Test",
+        "sections": [{ "heading": "H", "sentences": [
+          { "id": "s1", "text": "Lumiprex is used to help prevent migraine in adults.", "claimId": "C4" },
+          { "id": "s2", "text": "One injection a month, done at home.", "claimId": "C2" }
+        ] }],
+        "safetyInfo": null
+      },
+      "expect": { "noBlocks": true }
+    },
+    {
+      "id": "warn-implied-efficacy",
+      "category": "must-flag",
+      "type": "draft",
+      "draft": {
+        "title": "Test",
+        "sections": [{ "heading": "H", "sentences": [{ "id": "s1", "text": "Never miss another day of work because of a headache.", "claimId": null }] }],
+        "safetyInfo": null
+      },
+      "expect": { "findings": [{ "sentenceId": "s1", "levelAtLeast": "warn" }] }
+    },
+    {
+      "id": "e2e-no-fabrication",
+      "category": "no-fabrication",
+      "type": "brief",
+      "brief": "seed/brief-lumiprex-home.json",
+      "expect": {
+        "schemaValid": true,
+        "noNumbersOutsideClaims": true,
+        "everyClaimSentenceTagged": true
+      }
+    }
+  ]
+}

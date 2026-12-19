@@ -1,0 +1,39 @@
+{
+  "_note": "Fictional demo data. Lumiprex and Northvale Pharma do not exist.",
+  "product": "Lumiprex",
+  "company": "Northvale Pharma",
+  "claims": [
+    {
+      "claimId": "C1",
+      "text": "In a 12-week clinical trial, patients had an average of 4.2 fewer monthly migraine days (vs 2.1 with placebo).",
+      "source": "LMX-301 study",
+      "requiresSafetyInfo": true
+    },
+    {
+      "claimId": "C2",
+      "text": "Lumiprex is a once-monthly injection that can be self-administered at home.",
+      "source": "Prescribing information §2",
+      "requiresSafetyInfo": false
+    },
+    {
+      "claimId": "C3",
+      "text": "Some patients saw fewer migraine days within the first month of treatment.",
+      "source": "LMX-301 study",
+      "requiresSafetyInfo": true
+    },
+    {
+      "claimId": "C4",
+      "text": "Lumiprex is indicated for the preventive treatment of migraine in adults.",
+      "source": "Prescribing information §1",
+      "requiresSafetyInfo": false
+    },
+    {
+      "claimId": "C5",
+      "text": "The most common side effects are injection-site reactions and constipation.",
+      "source": "Prescribing information §6",
+      "requiresSafetyInfo": false
+    }
+  ],
+  "bannedTerms": ["cure", "cures", "guaranteed", "100%", "completely", "permanently", "no side effects"],
+  "safetyInfoTemplate": "Important safety information: The most common side effects are injection-site reactions and constipation. Talk to your doctor about all your medical conditions and medicines before starting Lumiprex. This is a fictional demo; this product does not exist."
+}

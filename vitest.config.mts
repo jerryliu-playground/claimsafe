@@ -17,6 +17,8 @@ export default defineConfig({
       provider: "v8",
       include: ["lib/**/*.ts"],
       reporter: ["text"],
+      // SPEC §7 Day 2, item 3a: the rules layer stays at >= 90% line coverage.
+      thresholds: { "lib/compliance/rules.ts": { lines: 90 } },
     },
   },
 });

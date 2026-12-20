@@ -13,8 +13,11 @@ function deliveryConfig() {
   const spaceId = process.env.CONTENTFUL_SPACE_ID;
   const environment = process.env.CONTENTFUL_ENVIRONMENT || "master";
   const token = process.env.CONTENTFUL_DELIVERY_TOKEN;
+  const missing = [!spaceId && "CONTENTFUL_SPACE_ID", !token && "CONTENTFUL_DELIVERY_TOKEN"].filter(Boolean);
   if (!spaceId || !token) {
-    throw new Error("CONTENTFUL_SPACE_ID and CONTENTFUL_DELIVERY_TOKEN must be set (see .env.example).");
+    throw new Error(
+      `Missing environment variable(s): ${missing.join(", ")} (VERCEL_ENV=${process.env.VERCEL_ENV ?? "unset"}). See .env.example.`,
+    );
   }
   return { spaceId, environment, token };
 }

@@ -106,6 +106,12 @@ describe("scoreCase: brief cases", () => {
     expect(s).toMatchObject({ status: "pass", signals: { schemaValid: true, generatedHasBlock: true, jargon: 0 } });
   });
 
+  it("counts AI review warns on generated drafts separately", () => {
+    const s = scoreCase(byId("schema-seed-brief"), briefRun(goodDraft, [pass("s1"), pass("s2"), warn("s2")]), library);
+    expect(s.signals).toMatchObject({ generatedHasBlock: false, generatedHasWarn: true });
+    expect(s.notes).toContain("generated draft warn: s2 warn (IMPLIED_CLAIM): implies");
+  });
+
   it("does not count the designed-in SAFETY_INFO_MISSING block as a generated block", () => {
     const s = scoreCase(byId("schema-seed-brief"), briefRun(goodDraft, [pass("s1"), pass("s2"), block("page", "SAFETY_INFO_MISSING")]), library);
     expect(s.signals.generatedHasBlock).toBe(false);

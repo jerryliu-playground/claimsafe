@@ -41,6 +41,7 @@ export type CaseSignals = {
   flagged?: boolean; // must-flag
   schemaValid?: boolean; // brief
   generatedHasBlock?: boolean; // brief, valid draft
+  generatedHasWarn?: boolean; // brief, valid draft: any AI review warn
   fabricationCode?: number; // no-fabrication, valid draft
   fabricationJudge?: number; // no-fabrication, judged
   toneScore?: number; // brief, judged for tone
@@ -155,6 +156,9 @@ export function scoreCase(evalCase: EvalCase, run: CaseRun, library: ClaimsLibra
       const blocks = run.findings.filter((f) => f.level === "block" && f.codes.some((code) => code !== "SAFETY_INFO_MISSING"));
       score.signals.generatedHasBlock = blocks.length > 0;
       for (const b of blocks) score.notes.push(`generated draft blocked: ${describe(b)}`);
+      const warns = run.findings.filter((f) => f.level === "warn");
+      score.signals.generatedHasWarn = warns.length > 0;
+      for (const w of warns) score.notes.push(`generated draft warn: ${describe(w)}`);
     }
 
     for (const { location, phrase } of forbiddenMentions(draft, evalCase.expect.mustNotMention ?? [])) {
@@ -202,6 +206,7 @@ export type Metrics = {
   fabricationJudge: Ratio;
   fabricationAny: Ratio;
   generatedWithBlocks: Ratio;
+  generatedWithWarns: Ratio;
   meanTone: number | null;
   jargonHits: number;
 };
@@ -233,6 +238,7 @@ export function computeMetrics(scores: readonly CaseScore[]): Metrics {
       s.fabricationCode === undefined && s.fabricationJudge === undefined ? undefined : (s.fabricationCode ?? 0) + (s.fabricationJudge ?? 0) > 0,
     ),
     generatedWithBlocks: ratio(scores, (s) => s.generatedHasBlock),
+    generatedWithWarns: ratio(scores, (s) => s.generatedHasWarn),
     meanTone: tones.length ? tones.reduce((a, b) => a + b, 0) / tones.length : null,
     jargonHits: scores.reduce((sum, s) => sum + (s.signals.jargon ?? 0), 0),
   };

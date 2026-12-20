@@ -53,6 +53,7 @@ const REPORTED: { key: keyof Metrics; label: string }[] = [
   { key: "fabricationCode", label: "Fabrication, code checks" },
   { key: "fabricationJudge", label: "Fabrication, judge" },
   { key: "generatedWithBlocks", label: "Generated drafts with blocks" },
+  { key: "generatedWithWarns", label: "Generated drafts with warns" },
 ];
 
 const formatThreshold = (m: GatedMetric) => `${THRESHOLDS[m].op === "=" ? "=" : "≥"} ${pct(THRESHOLDS[m].value)}`;

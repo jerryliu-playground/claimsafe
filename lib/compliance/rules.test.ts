@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import claimsJson from "@/seed/approved-claims.json";
 import sampleDraft from "@/seed/draft-lumiprex-step3.json";
 import { ClaimsLibrarySchema, DraftSchema, FindingSchema, type Draft, type Finding } from "@/lib/schema";
-import { SIMILARITY_THRESHOLD, checkRules, findBannedTerms, numberMentions, numbersIn, similarity } from "./rules";
+import { PLAIN_LANGUAGE_EQUIVALENTS, SIMILARITY_THRESHOLD, checkRules, findBannedTerms, numberMentions, numbersIn, similarity } from "./rules";
 
 const library = ClaimsLibrarySchema.parse(claimsJson);
 const step3 = DraftSchema.parse(sampleDraft);
@@ -115,6 +115,41 @@ describe("similarity", () => {
 
   it("scores a sentence of only stopwords as 0", () => {
     expect(similarity("it is the", claimText("C1"))).toBe(0);
+  });
+
+  it("ignores contractions instead of counting a stray 's' as a content word", () => {
+    expect(similarity("It's at home", "home")).toBe(1);
+    expect(similarity("You're at home, aren't you", "home not")).toBe(1);
+  });
+
+  it("matches number words by value (one = once = 1)", () => {
+    expect(similarity("one", "once")).toBe(1);
+    expect(similarity("twelve", "12")).toBe(1);
+    expect(similarity("two", "once")).toBe(0);
+  });
+
+  it("matches the plain-language equivalents in both directions, and nothing else", () => {
+    expect(similarity("a shot", "an injection")).toBe(1);
+    expect(similarity("injections", "shots")).toBe(1);
+    expect(similarity("give yourself", "self-administered")).toBe(1);
+    expect(similarity("give", "administered")).toBe(0); // only the phrase, not "give" alone
+    expect(Object.keys(PLAIN_LANGUAGE_EQUIVALENTS).length).toBeLessThanOrEqual(10); // a short, reviewed list
+  });
+
+  it("passes a faithful plain-English rewrite of C2 (eval case pass-plain-english-rewrite)", () => {
+    const text = "It's one shot a month that you can give yourself at home.";
+    expect(similarity(text, claimText("C2"))).toBeGreaterThanOrEqual(SIMILARITY_THRESHOLD);
+    expect(byTarget(checkRules(oneSentence(text, "C2"), library), "s1").level).toBe("pass");
+  });
+
+  it("still blocks overstated plain-English rewrites", () => {
+    // C3 says "some patients" and "first month".
+    for (const text of ["Most people feel better within days.", "Many people feel much better in the first week."]) {
+      expect(byTarget(checkRules(oneSentence(text, "C3", { safetyInfo: "x" }), library), "s1").codes, text).toEqual(["LOW_SIMILARITY"]);
+    }
+    // The C2 equivalents alone do not carry an unrelated promise.
+    const promise = "Give yourself a life without migraine attacks again.";
+    expect(byTarget(checkRules(oneSentence(promise, "C2"), library), "s1").codes).toEqual(["LOW_SIMILARITY"]);
   });
 
   it("blocks just below the threshold and passes at it", () => {

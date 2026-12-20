@@ -45,10 +45,41 @@ function stem(word: string): string {
   return word;
 }
 
-/** Lowercased content words, stemmed; numbers kept as written (e.g. "4.2"). */
+/**
+ * Plain words for the claims library's clinical terms, mapped to the clinical
+ * form before comparing (Day 3, eval tuning 7b). Applied to the sentence and
+ * the claim alike, so they match in both directions. Keep this list short:
+ * every entry must mean the same as its target, never more.
+ */
+export const PLAIN_LANGUAGE_EQUIVALENTS: Readonly<Record<string, string>> = {
+  "give yourself": "self-administer",
+  "give themselves": "self-administer",
+  shot: "injection",
+  shots: "injection",
+};
+
+const EQUIVALENT_PATTERNS = Object.entries(PLAIN_LANGUAGE_EQUIVALENTS).map(
+  ([plain, clinical]) => [new RegExp(`(?<![a-z])${plain.replace(/\s+/g, "\\s+")}(?![a-z])`, "g"), clinical] as const,
+);
+
+/** "it's" → "it", "aren't" → "are not": a contraction is not a content word of its own. */
+const expandContractions = (text: string) => text.replace(/n['’]t\b/g, " not").replace(/['’](?:s|re|ve|ll|d|m)\b/g, "");
+
+/**
+ * Lowercased content words, stemmed. Numbers, as digits or words, become
+ * their value ("once", "one" and "1" → "1"), the same reading as the number
+ * rule.
+ */
 function contentWords(text: string): string[] {
-  const tokens = text.toLowerCase().match(/[a-z]+|\d+(?:[.,]\d+)*%?/g) ?? [];
-  return tokens.filter((t) => !STOPWORDS.has(t)).map(stem);
+  let normalized = expandContractions(text.toLowerCase());
+  for (const [pattern, clinical] of EQUIVALENT_PATTERNS) normalized = normalized.replace(pattern, clinical);
+  const tokens = normalized.match(/[a-z]+|\d+(?:[.,]\d+)*%?/g) ?? [];
+  return tokens
+    .filter((t) => !STOPWORDS.has(t))
+    .map((t) => {
+      if (/^\d/.test(t)) return String(Number(t.replace(/[,%]/g, "")));
+      return t in NUMBER_WORDS ? String(NUMBER_WORDS[t]) : stem(t);
+    });
 }
 
 /**

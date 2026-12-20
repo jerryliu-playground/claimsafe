@@ -106,6 +106,11 @@ describe("scoreCase: brief cases", () => {
     expect(s).toMatchObject({ status: "pass", signals: { schemaValid: true, generatedHasBlock: true, jargon: 0 } });
   });
 
+  it("does not count the designed-in SAFETY_INFO_MISSING block as a generated block", () => {
+    const s = scoreCase(byId("schema-seed-brief"), briefRun(goodDraft, [pass("s1"), pass("s2"), block("page", "SAFETY_INFO_MISSING")]), library);
+    expect(s.signals.generatedHasBlock).toBe(false);
+  });
+
   it("fails when generation did not match the schema", () => {
     const run: CaseRun = { type: "brief", generation: { ok: false, problems: ["sections: required"] }, findings: null, judge: null };
     expect(scoreCase(byId("schema-seed-brief"), run, library)).toMatchObject({ status: "fail", signals: { schemaValid: false } });

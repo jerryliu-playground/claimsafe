@@ -150,7 +150,9 @@ export function scoreCase(evalCase: EvalCase, run: CaseRun, library: ClaimsLibra
     if (run.findings) {
       const unavailable = reviewUnavailable(run.findings);
       if (unavailable) return error(unavailable);
-      const blocks = run.findings.filter((f) => f.level === "block");
+      // Generated drafts leave safetyInfo null by design (a human inserts it), so
+      // SAFETY_INFO_MISSING on its own does not count as a generated block.
+      const blocks = run.findings.filter((f) => f.level === "block" && f.codes.some((code) => code !== "SAFETY_INFO_MISSING"));
       score.signals.generatedHasBlock = blocks.length > 0;
       for (const b of blocks) score.notes.push(`generated draft blocked: ${describe(b)}`);
     }

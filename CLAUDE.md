@@ -42,7 +42,7 @@ lib/
   contentful/          content-model.ts; delivery.ts (reads); page-entries.ts (draft → brand page → entries, pure); management.ts (plain client + upsert, shared with seed; no server-only so tsx can run it); publish.ts (server-only publisher)
 seed/                  fictional claims, banned terms, brief, brand page, Step 3 sample draft; load.ts validates them
 scripts/               seed.ts (Contentful import)
-evals/                 cases.json, runner, scoring
+evals/                 cases.json + schema.ts; code-checks, score, thresholds, report (pure, tested); judge-core (pure) + judge (Haiku, server-only); run.ts (npm run eval)
 ```
 
 Update this section if the real layout diverges.
@@ -62,10 +62,7 @@ Available now:
 - Browser checks with Basic auth: credentials in the URL (`http://user:pass@host/…`) break `fetch` (Server Actions fail with "Request cannot be constructed from a URL that includes credentials"). Load once with them, then navigate to the clean URL; the browser reuses the login.
 - Launch config `dev-editor-open` (`.claude/launch.json`) runs `npm run dev` with `EDITOR_BASIC_AUTH` blanked, for checking the editor in the browser pane without credentials.
 - `npm run seed` — create/update the content types and import `seed/` into Contentful (Management API; reads `.env.local`). Safe to re-run: stable IDs, unchanged items skipped. The management token must be granted access to the space's organization, or every call fails with `OrganizationAccessGrantRequired`.
-
-Planned (script not added yet; add it to `package.json` when the feature lands):
-
-- `npm run eval` — run `evals/` (calls the model; costs credits) (Day 3)
+- `npm run eval` — run the 20 cases in `evals/cases.json` through `generateDraft` + `checkDraft` and score them (calls the model: ~35 calls, costs credits). Prints per-case results and block rate / false-block rate / schema pass rate against `evals/thresholds.ts`; writes `evals/results/latest.{json,md}` (gitignored). `-- --case <id>` runs one case (partial, writes nothing); `-- --main <file>` compares against a main result in `latest.md`. Exit 0 thresholds met, 1 missed, 2 infrastructure error. Loads `.env.local` itself (`process.loadEnvFile`) and runs with `--conditions=react-server` so server-only modules load.
 
 ## Conventions
 

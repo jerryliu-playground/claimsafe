@@ -16,7 +16,7 @@ Update at the end of each day.
 
 | Date | Change | Block rate | False-block rate | Schema pass rate |
 | --- | --- | --- | --- | --- |
-| | baseline | | | |
+| 2026-12-20 | baseline (`0997e2e`, before any tuning). Fails: `block-spelled-out-number` (AI review warned, rules did not block), `pass-plain-english-rewrite` (similarity 0.29). Reported: warn rate 1/5 (title of Step 5 copy), flag rate 2/2, fabrication 0/3 code and judge, generated blocks 0/6, tone 0.25 on all 5 warm briefs (generation copies claims word for word), jargon 13, ~$0.13 | 6/7 (86%) | 1/5 (20%) | 6/6 (100%) |
 
 ## Decisions
 
@@ -35,6 +35,8 @@ Short records of choices and why (lightweight ADRs).
 | 2026-12-19 | Rules similarity = token coverage with light stemming, threshold 0.5 | Deterministic and explainable; separates Step 3 (passes 0.60–1.00, s3 0.14) | Levenshtein, embeddings |
 | 2026-12-19 | AI reviewer stays strict; its warnings on the approved Step 5 copy (title, sometimes s2) are dismissed by a human with a note | Both flags are defensible MLR points; warns need a human anyway; tune only with eval numbers (Day 3) | Loosen the review prompt now to make Step 5 pass clean |
 | 2026-12-19 | Content-addressed section entries (`section-lumiprex-<hash>`); page links switched last | A failed publish never leaves the live page half-updated, and the seed and editor share one mapping | Update `section-lumiprex-<n>` in place (a mid-publish failure could mix old and new copy) |
+| 2026-12-20 | Eval thresholds: block rate = 100%, false-block rate = 0%, schema pass rate ≥ 80% (1 of 6 may fail) | Block and false-block rates depend only on the deterministic rules layer, so a 0-tolerance gate cannot flake; generation is non-deterministic | False-block ≤ 20%; schema = 100% |
+| 2026-12-20 | Judge (Haiku 5.5) only for unsupported facts and tone; reported, never gated | Code decides everything it can; a model grading a model is non-deterministic | Judge in the CI gate |
 
 ---
 

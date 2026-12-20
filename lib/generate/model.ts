@@ -12,6 +12,11 @@ export const REVIEW_MODEL_ID = "claude-sonnet-5-5";
 
 export const reviewModel = () => anthropic(REVIEW_MODEL_ID);
 
+/** The eval judge (SPEC §7 Day 3 item 2): cheaper than generation and review. Evals only. */
+export const JUDGE_MODEL_ID = "claude-haiku-5-5";
+
+export const judgeModel = () => anthropic(JUDGE_MODEL_ID);
+
 export const isModelConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
 /** Token counts for one model call, for cost reporting (evals). */

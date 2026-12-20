@@ -17,6 +17,7 @@ Update at the end of each day.
 | Date | Change | Block rate | False-block rate | Schema pass rate |
 | --- | --- | --- | --- | --- |
 | 2026-12-20 | baseline (`0997e2e`, before any tuning). Fails: `block-spelled-out-number` (AI review warned, rules did not block), `pass-plain-english-rewrite` (similarity 0.29). Reported: warn rate 1/5 (title of Step 5 copy), flag rate 2/2, fabrication 0/3 code and judge, generated blocks 0/6, tone 0.25 on all 5 warm briefs (generation copies claims word for word), jargon 13, ~$0.13 | 6/7 (86%) | 1/5 (20%) | 6/6 (100%) |
+| 2026-12-20 | 7a: rules layer reads number words as numbers, compared by value (run on the working tree of this commit, on top of `49f7f8f`). `block-spelled-out-number` now blocks; `pass-step5-approved-copy` ("One injection a month" vs C2 "once-monthly") still passes; no new generated blocks (0/6). Tone 0.30 (generation unchanged, so this is run-to-run noise), warn 1/5, flag 2/2, ~$0.12 | 7/7 (100%) | 1/5 (20%) | 6/6 (100%) |
 
 ## Decisions
 

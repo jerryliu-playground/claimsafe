@@ -314,7 +314,7 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 - Per sentence, in this order:
   1. `claimId` set but not in the library → `block` (`CLAIM_NOT_FOUND`).
   2. `claimId` set and the sentence is not close enough to the claim's approved text → `block` (`LOW_SIMILARITY`). Similarity is a documented, deterministic token-coverage score: the share of the sentence's content words (lowercased, stopwords removed, lightly stemmed so `month`/`monthly` and `prevent`/`preventive` match) that appear in the claim. The threshold is a named constant (start at 0.5: on the Step 3 draft the passing sentences score 0.60–1.00 and s3 scores 0.14).
-  3. Any numeric token in the sentence (digits, e.g. `4.2`, `12`, `50%`; number words are not checked) that is not in the referenced claim's text, or any number in an untagged sentence → `block` (`UNSOURCED_NUMBER`).
+  3. Any number in the sentence (digits, e.g. `4.2`, `12`, `50%`; since Day 3 also cardinal number words such as `two`, `million`, `twenty-five`, `once`, compared by value so `one` matches `once-monthly`; ordinals like `first` are not numbers) that is not in the referenced claim's text, or any number in an untagged sentence → `block` (`UNSOURCED_NUMBER`).
   4. A banned term from `bannedTerms` appears (case-insensitive, whole word or phrase, so `cure` does not match `secure`, and `100%` and `no side effects` match as written) → `block` (`BANNED_TERM`), naming the term.
   5. Otherwise `pass`; for a tagged sentence the reason says "Matches C<n>".
   An untagged sentence with no banned term and no number is a rules `pass`: implied claims are the AI review layer's job.

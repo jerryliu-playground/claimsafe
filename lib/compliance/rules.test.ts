@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import claimsJson from "@/seed/approved-claims.json";
 import sampleDraft from "@/seed/draft-lumiprex-step3.json";
 import { ClaimsLibrarySchema, DraftSchema, FindingSchema, type Draft, type Finding } from "@/lib/schema";
-import { SIMILARITY_THRESHOLD, checkRules, findBannedTerms, numbersIn, similarity } from "./rules";
+import { SIMILARITY_THRESHOLD, checkRules, findBannedTerms, numberMentions, numbersIn, similarity } from "./rules";
 
 const library = ClaimsLibrarySchema.parse(claimsJson);
 const step3 = DraftSchema.parse(sampleDraft);
@@ -74,7 +74,8 @@ describe("checkRules: SPEC §6 golden tests", () => {
 
 describe("claimId existence", () => {
   it("blocks an unknown claimId and does not compare similarity", () => {
-    const f = byTarget(checkRules(oneSentence(claimText("C2"), "C99"), library), "s1");
+    // C4 has no numbers (C2's "once-monthly" would also be an unsourced number under C99).
+    const f = byTarget(checkRules(oneSentence(claimText("C4"), "C99"), library), "s1");
     expect(f.level).toBe("block");
     expect(f.codes).toEqual(["CLAIM_NOT_FOUND"]);
     expect(f.reason).toContain("C99");
@@ -154,6 +155,50 @@ describe("numbers", () => {
   it("treats every number as unsourced when the claimId is unknown", () => {
     const f = byTarget(checkRules(oneSentence("Patients had 4.2 fewer migraine days.", "C99"), library), "s1");
     expect(f.codes).toEqual(["CLAIM_NOT_FOUND", "UNSOURCED_NUMBER"]);
+  });
+});
+
+describe("number words (Day 3, eval case block-spelled-out-number)", () => {
+  it("reads digits and number words as values", () => {
+    expect(numberMentions("Two million people, 4.2 days, 50% and twenty-five doses, once a month")).toEqual([
+      { text: "4.2", value: 4.2 },
+      { text: "50%", value: 50 },
+      { text: "Two", value: 2 },
+      { text: "million", value: 1_000_000 },
+      { text: "twenty-five", value: 25 },
+      { text: "once", value: 1 },
+    ]);
+  });
+
+  it("does not read number words inside other words", () => {
+    expect(numberMentions("Someone often feels alone; tone and tensions vary.")).toEqual([]);
+  });
+
+  it("blocks a spelled-out number in an untagged sentence, naming it as written", () => {
+    const f = byTarget(checkRules(oneSentence("More than two million people already use Lumiprex.", null), library), "s1");
+    expect(f.level).toBe("block");
+    expect(f.codes).toEqual(["UNSOURCED_NUMBER"]);
+    expect(f.reason).toContain('"two", "million"');
+  });
+
+  it("blocks a number word whose value is not in the claim", () => {
+    const f = byTarget(checkRules(oneSentence("Patients had four fewer migraine days a month in a clinical trial.", "C1", { safetyInfo: "x" }), library), "s1");
+    expect(f.codes).toEqual(["UNSOURCED_NUMBER"]);
+    expect(f.reason).toContain('"four"');
+  });
+
+  it("passes a number word whose value is in the claim as digits", () => {
+    const text = "In a twelve-week clinical trial, patients had an average of 4.2 fewer monthly migraine days (vs 2.1 with placebo).";
+    expect(byTarget(checkRules(oneSentence(text, "C1", { safetyInfo: "x" }), library), "s1").level).toBe("pass");
+  });
+
+  it('passes "One injection a month" tagged C2, which says "once-monthly" (SPEC §6 Step 5 s5)', () => {
+    expect(byTarget(checkRules(oneSentence("One injection a month, done at home.", "C2"), library), "s1").level).toBe("pass");
+  });
+
+  it("does not treat ordinals as numbers (timeframes are the similarity rule's job)", () => {
+    const f = byTarget(checkRules(oneSentence("Talk to your doctor at your first visit.", null), library), "s1");
+    expect(f.level).toBe("pass");
   });
 });
 

@@ -65,9 +65,42 @@ export function similarity(sentence: string, claim: string): number {
 // ---------------------------------------------------------------------------
 // Numbers and banned terms.
 
-/** Numeric tokens as written: "12", "4.2", "50%", "1,000". Number words are ignored. */
+/** Numeric tokens as written: "12", "4.2", "50%", "1,000". Number words are ignored (see numberMentions). */
 export function numbersIn(text: string): string[] {
   return text.match(/\d+(?:[.,]\d+)*%?/g) ?? [];
+}
+
+/** Cardinal number words and their values. Ordinals ("first") are timeframes: the similarity rule's job. */
+const NUMBER_WORDS: Readonly<Record<string, number>> = {
+  zero: 0, one: 1, once: 1, two: 2, twice: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, dozen: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18,
+  nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+  hundred: 100, thousand: 1_000, million: 1_000_000, billion: 1_000_000_000, half: 0.5, quarter: 0.25,
+};
+
+const TENS = new Set(["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]);
+
+/**
+ * Every number in the text with its value: digits ("4.2", "50%") first, then
+ * number words ("two", "million", "twenty-five", "once"). Compared by value,
+ * so "one" matches "once-monthly" and "twelve" matches "12".
+ */
+export function numberMentions(text: string): { text: string; value: number }[] {
+  const digits = numbersIn(text).map((t) => ({ text: t, value: Number(t.replace(/[,%]/g, "")) }));
+  const words: { text: string; value: number }[] = [];
+  for (const [token] of text.matchAll(/[A-Za-z]+(?:-[A-Za-z]+)*/g)) {
+    const parts = token.toLowerCase().split("-");
+    // "twenty-five" is one number; otherwise each part of a hyphenated word counts on its own ("once-monthly").
+    if (parts.length === 2 && TENS.has(parts[0]) && (NUMBER_WORDS[parts[1]] ?? 10) < 10) {
+      words.push({ text: token, value: NUMBER_WORDS[parts[0]] + NUMBER_WORDS[parts[1]] });
+      continue;
+    }
+    for (const part of token.split("-")) {
+      const value = NUMBER_WORDS[part.toLowerCase()];
+      if (value !== undefined) words.push({ text: part, value });
+    }
+  }
+  return [...digits, ...words];
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -117,8 +150,8 @@ function checkSentence(sentence: DraftSentence, claims: Map<string, ApprovedClai
     }
   }
 
-  const sourced = new Set(claim ? numbersIn(claim.text) : []);
-  const unsourced = [...new Set(numbersIn(text))].filter((n) => !sourced.has(n));
+  const sourced = new Set(claim ? numberMentions(claim.text).map((n) => n.value) : []);
+  const unsourced = [...new Set(numberMentions(text).filter((n) => !sourced.has(n.value)).map((n) => n.text))];
   if (unsourced.length > 0) {
     problems.push({
       code: "UNSOURCED_NUMBER",

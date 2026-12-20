@@ -41,7 +41,7 @@ The MVP is one end-to-end flow: brief → AI draft → compliance check → huma
 
 ```mermaid
 flowchart TD
-  A["Editor page<br/>(Next.js client)<br/>enter brief, stream draft"] --> B["Generate<br/>(Server Action)<br/>AI SDK generateObject + zod<br/>approved claims in prompt"]
+  A["Editor page<br/>(Next.js client)<br/>enter brief, stream draft"] --> B["Generate<br/>(route handler)<br/>AI SDK streamText + Output.object + zod<br/>approved claims in prompt"]
   B -- "call model" --> C["Claude API<br/>draft copy; also used by AI review layer"]
   B --> D["Compliance check<br/>rules layer: claimId, similarity, banned terms, safety info<br/>AI review layer: implied efficacy claims"]
   D --> E["Human approval<br/>accept / edit / reject each flag<br/>no publish while any block or open item remains"]
@@ -72,7 +72,7 @@ flowchart TD
 ### 4.2 Generation flow
 
 1. The user fills in a brief: audience (patients or HCPs), tone, key messages.
-2. A Server Action calls the AI SDK with structured output (`generateObject` / `streamObject` + a zod schema) and includes the approved-claims library in the prompt.
+2. A route handler calls the AI SDK with structured output (`streamText` with `output: Output.object({ schema })`, AI SDK 7; `generateObject` / `streamObject` are the older API) and includes the approved-claims library in the prompt.
 3. The model returns structured content. Every sentence is a separate item tagged with the `claimId` it relies on, or `null` if none.
 4. The editor streams the draft as it is generated.
 
@@ -275,6 +275,78 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 - [ ] Rules layer + unit tests, then the AI review layer
 - [ ] Approval UI and publish to Contentful
 
+#### Day 2 acceptance criteria
+
+**0. Shared schemas and test setup (foundation for items 1–4)**
+
+- `lib/schema/brief.ts`: `BriefSchema` with `product` (fixed to `Lumiprex`), `page`, `audience`, `tone` (non-empty strings) and `keyMessages` (1–5 non-empty strings). `seed/brief-lumiprex-home.json` parses with it.
+- `lib/schema/draft.ts`: `DraftSchema` with `title`, `sections` (≥ 1, each with `heading` and ≥ 1 `sentences`) and `safetyInfo` (string or `null`). Each sentence is `{ id, text, claimId }`: `id` matches `s<n>` and is unique across the draft; `text` is a single non-empty sentence; `claimId` is a `ClaimIdSchema` value or explicit `null`, never missing or `undefined`. The §6 Step 3 draft parses; a sentence without a `claimId` key fails. Whether a claimId *exists* is checked by the rules layer, not the schema, so the rules layer can flag it.
+- `lib/schema/finding.ts`: `FindingSchema` with `target` (a sentence id, or `"page"`), `level` (exactly `pass`, `warn` or `block`; anything else fails), `layer` (`rules` or `ai`), `codes` (machine-readable reasons, e.g. `CLAIM_NOT_FOUND`, `LOW_SIMILARITY`, `BANNED_TERM`, `UNSOURCED_NUMBER`, `SAFETY_INFO_MISSING`, `IMPLIED_CLAIM`, `AI_REVIEW_UNAVAILABLE`), `reason` (human-readable) and optional `claimId`.
+- Each schema is the only definition of its shape: the model output, the forms, the Server Actions, the rules layer and the tests all import it. `lib/schema/index.ts` re-exports them.
+- Vitest is installed with a `vitest.config.mts` (Node environment, `@/` path alias, `**/*.test.ts`). `npm test` runs it once (`vitest run`) with no network and no env vars; `npm run test:watch` runs watch mode. Unit tests cover the three schemas above with valid and invalid examples. The §6 Step 3 draft is stored as `seed/draft-lumiprex-step3.json` (used by the rules golden test and "Load sample draft"), and a test fails if it drifts from the JSON in this spec. The `CLAUDE.md` Commands section moves `npm test` from "Planned" to "Available now".
+
+**1. Editor page and brief form**
+
+- `/editor` renders a form with labelled controls for page, audience, tone and key messages (product shown, fixed to Lumiprex), prefilled from `seed/brief-lumiprex-home.json`.
+- The brief is validated with `BriefSchema` in the browser (inline, per-field error messages tied to their inputs with `aria-describedby`) and again on the server; an invalid brief never reaches the model.
+- The page lays out the flow in order: brief → draft → findings → approval → publish. Steps that are not reached yet are visibly disabled, not hidden.
+- The editor is excluded from search indexing (`robots: noindex`) and carries the same "Demo project, fictional content" notice as the brand page.
+- Access control: `/editor` and every editor endpoint (generate, check, publish) sit behind HTTP Basic auth checked in `proxy.ts`, using an `EDITOR_BASIC_AUTH` env var (`user:password`). If the variable is unset, the editor returns 404 in production and is open in `npm run dev`. *(Default decision: auth is out of scope, but a public editor would let anyone spend API credits and overwrite the live brand page.)*
+- Accessibility: one `<h1>`, a heading per step, visible focus states, status messages (generating, checking, publishing, errors) announced via `aria-live`, usable at 375px wide.
+
+**2. Structured generation (AI SDK, zod, streaming)**
+
+- `ai`, `@ai-sdk/anthropic` and `@ai-sdk/react` are installed. The model ID lives in one server-only constant (default `claude-sonnet-5-5`); model calls live in `lib/generate/` and import `"server-only"`.
+- Generation uses `streamText` with `output: Output.object({ schema: DraftSchema })` in a route handler (`app/api/generate/route.ts`), and the editor reads it with `useObject` from `@ai-sdk/react`, rendering sentences as they arrive. The prompt includes the brief and the full approved-claims library (claimId and approved text), and instructs the model to tag every sentence with the claimId it relies on or `null`, and not to write safety information (a human inserts it from the template).
+- The route handler validates the request body with `BriefSchema` (400 on failure) and never forwards client-supplied prompt text.
+- The streamed partial draft is display-only. Once the stream ends, the draft is parsed with `DraftSchema`; if it fails, the editor shows "The model returned an invalid draft" with a retry button and no findings or approval controls appear. Model or network errors show a readable error, never a stack trace or the API key.
+- Sentences tagged with a claimId show the tag next to them; untagged sentences are visibly marked as untagged.
+- A "Load sample draft" button loads the §6 Step 3 draft without calling the model (demo fallback, SPEC §8), and it goes through the same check as a generated draft.
+- `ANTHROPIC_API_KEY` is read only on the server; it appears neither in the client bundle nor in any response.
+
+**3a. Rules layer (`lib/compliance/rules.ts`) + unit tests**
+
+- `checkRules(draft, library)` is pure and synchronous: no network, no env vars, no clock, no randomness. Same input, same output. It does not import `"server-only"`, so the editor may also run it in the browser for instant feedback (the server result stays authoritative).
+- It returns exactly one rules finding per sentence plus one `"page"` finding, including `pass` findings.
+- Per sentence, in this order:
+  1. `claimId` set but not in the library → `block` (`CLAIM_NOT_FOUND`).
+  2. `claimId` set and the sentence is not close enough to the claim's approved text → `block` (`LOW_SIMILARITY`). Similarity is a documented, deterministic token-coverage score: the share of the sentence's content words (lowercased, stopwords removed, lightly stemmed so `month`/`monthly` and `prevent`/`preventive` match) that appear in the claim. The threshold is a named constant (start at 0.5: on the Step 3 draft the passing sentences score 0.60–1.00 and s3 scores 0.14).
+  3. Any numeric token in the sentence (digits, e.g. `4.2`, `12`, `50%`; number words are not checked) that is not in the referenced claim's text, or any number in an untagged sentence → `block` (`UNSOURCED_NUMBER`).
+  4. A banned term from `bannedTerms` appears (case-insensitive, whole word or phrase, so `cure` does not match `secure`, and `100%` and `no side effects` match as written) → `block` (`BANNED_TERM`), naming the term.
+  5. Otherwise `pass`; for a tagged sentence the reason says "Matches C<n>".
+  An untagged sentence with no banned term and no number is a rules `pass`: implied claims are the AI review layer's job.
+- Page finding: if any sentence references a claim with `requiresSafetyInfo` (even a sentence that is itself blocked) and `safetyInfo` is `null` or blank → `block` (`SAFETY_INFO_MISSING`), naming the claims. Banned terms in `title`, a section `heading` or `safetyInfo` also block on the page finding. Otherwise `pass`.
+- **Golden test:** on the §6 Step 3 draft with `seed/approved-claims.json`, `checkRules` returns exactly: s1 `pass` (C4), s2 `pass` (C1), s3 `block` (`LOW_SIMILARITY`), s4 `block` (`BANNED_TERM` "completely"), s5 `pass` (C2), s6 `pass`, page `block` (`SAFETY_INFO_MISSING`, C1 and C3). These are the rules rows of §6 Step 4; s6's `warn` comes from the AI layer.
+- **Golden test after approval:** the §6 Step 5 result (s3 replaced with C3's text, s4 deleted, s6 rewritten, safety info from `safetyInfoTemplate`) returns no `block` and no `warn`.
+- Unit tests also cover each rule on its own: unknown claimId, a claim's exact approved text (passes), similarity just above and below the threshold, every banned term including case and word-boundary cases, a number not in the claim, a number in an untagged sentence, safety info required vs. not required, banned term in the title. The rules layer has ≥ 90% line coverage (`vitest run --coverage` on `lib/compliance/rules.ts`).
+
+**3b. AI review layer (`lib/compliance/review.ts`)**
+
+- A second, server-only model call reviews the draft against the claims library and returns findings validated by a zod schema derived from `FindingSchema` that only allows `level: "warn"` with `layer: "ai"` and `code: IMPLIED_CLAIM`, plus a reason. The model can add flags for a human; it cannot block, pass, clear or downgrade a rules finding. Findings that target an unknown sentence id are dropped.
+- The prompt asks for implied efficacy or safety claims that the rules layer cannot catch (no number, no banned term). On the §6 Step 3 draft, s6 is flagged `warn`. (Checked by the eval case `warn-implied-efficacy` on Day 3, not by unit tests: the layer calls the model.)
+- If the call fails, times out or returns invalid output, the check returns a page-level `warn` (`AI_REVIEW_UNAVAILABLE`) that a human must resolve. A failed review never counts as a pass.
+- `checkDraft(draft)` (server-only) parses the draft with `DraftSchema`, loads the claims library, runs `checkRules`, then the AI review, and returns both sets of findings. The effective level of a sentence is the most severe of its findings (`block` > `warn` > `pass`).
+
+**4. Approval UI and publish to Contentful**
+
+- Layout: the draft on the left, findings on the right (stacked on narrow screens). Each finding shows its level as text and colour (not colour alone), its layer and its reason, and is linked to its sentence.
+- Actions per flagged sentence: **accept** the suggested fix ("Use approved wording" when the sentence has a known claimId, "Delete sentence"), **edit** the text (and its claimId tag) inline, or **reject** the flag ("Keep as is", with a required note). Reject is available for `warn` only: a `block` is resolved only when a re-check no longer reports it.
+- Safety info is set only with "Insert standard safety information", which copies `safetyInfoTemplate`. It is shown read-only (MVP: no free-text safety info).
+- Any edit marks the draft "not checked"; "Re-check" runs `checkDraft` on the server again. A dismissal is tied to the sentence id and its exact text, so editing a sentence voids its dismissal.
+- A diff between the original AI draft and the current copy shows sentences removed, added and changed.
+- "Publish to Contentful" is disabled while the draft is unchecked, any finding is `block`, or any `warn` has no dismissal. The reason it is disabled is shown next to the button.
+- The publish Server Action (`app/editor/actions.ts`) trusts nothing from the client except the draft text and the dismissals. It parses both with zod, runs `checkDraft` again itself and refuses (returning the findings, publishing nothing) if any finding is `block` or any `warn` is not covered by a dismissal for that exact sentence text. A test calls the server-side publish guard directly with the Step 3 draft and asserts that nothing is written.
+- Publishing uses the Management API plain client (`createClient(..., { type: "plain", defaults })`) from a server-only module in `lib/contentful/` that imports `"server-only"`. It updates the `page-lumiprex` entry and its `section-lumiprex-<n>` entries in place (stable IDs, the same ones `npm run seed` uses): each section's `body` is its sentences joined with spaces and `claimIds` links the unique claims its sentences use, in order; `safetyInfo` and `title` are copied; `status` becomes `published`. Then it publishes every changed entry, sections before the page. Section entries beyond the new count are unlinked from the page.
+- After a successful publish the editor shows "Published" with a link to `/lumiprex`; the new copy appears there within about a minute (the page's `cacheLife`) without a redeploy. On a Contentful error it shows the status and message only (no headers, no token) and the page is left as it was or fully updated, never with a published page linking to unpublished sections.
+- `CONTENTFUL_MANAGEMENT_TOKEN` and `ANTHROPIC_API_KEY` appear neither in the client bundle nor in any response: `npm run build` passes (a client import of a server-only module fails it), and a grep of `.next/static` for both token values finds nothing.
+- Note: re-running `npm run seed` resets `/lumiprex` to the seed copy.
+
+**Day 2 done when**
+
+- `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` pass.
+- On the production deployment, behind Basic auth: load the sample draft → findings match §6 Step 4 → apply the §6 Step 5 changes → re-check passes → publish → `/lumiprex` shows the new copy. Then generate from the seed brief once end to end.
+- `NOTES.md` has the Day 2 session entry.
+
 **Day 3 — Evals, CI, polish (~5–6 h)**
 
 - [ ] Eval cases and scoring script; run, then tune the prompt
@@ -310,3 +382,5 @@ The biggest risk is building too much and finishing nothing properly. Rule: no s
 - [ ] Project name (ClaimSafe is a working title) and fictional drug name
 - [ ] Public or private repo (public recommended)
 - [ ] Which stretch items to pick for Day 4
+- [ ] Editor access control: default is HTTP Basic auth via `EDITOR_BASIC_AUTH` (Day 2 item 1); auth beyond that stays out of scope
+- [ ] Publish target: default is updating the seeded `page-lumiprex` entry in place, so the editor overwrites the seed copy (re-running `npm run seed` restores it)

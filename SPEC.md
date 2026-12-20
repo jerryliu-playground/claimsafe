@@ -322,7 +322,7 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 
 **3b. AI review layer (`lib/compliance/review.ts`)**
 
-- A second, server-only model call reviews the draft against the claims library and returns findings validated by a zod schema derived from `FindingSchema` that only allows `level: "warn"` with `layer: "ai"` and `code: IMPLIED_CLAIM`, plus a reason. The model can add flags for a human; it cannot block, pass, clear or downgrade a rules finding. Findings that target an unknown sentence id are dropped.
+- A second, server-only model call reviews the draft against the claims library. Its output schema (`AiReviewOutputSchema`) has only a target (`FindingTargetSchema`) and a reason per flag, with no level field; code turns each flag into a `warn` finding with `layer: "ai"` and `code: IMPLIED_CLAIM`. The model can add flags for a human; it cannot block, pass, clear or downgrade a rules finding. Flags that target an unknown sentence id are dropped, and only the first flag per target is kept.
 - The prompt asks for implied efficacy or safety claims that the rules layer cannot catch (no number, no banned term). On the §6 Step 3 draft, s6 is flagged `warn`. (Checked by the eval case `warn-implied-efficacy` on Day 3, not by unit tests: the layer calls the model.)
 - If the call fails, times out or returns invalid output, the check returns a page-level `warn` (`AI_REVIEW_UNAVAILABLE`) that a human must resolve. A failed review never counts as a pass.
 - `checkDraft(draft)` (server-only) parses the draft with `DraftSchema`, loads the claims library, runs `checkRules`, then the AI review, and returns both sets of findings. The effective level of a sentence is the most severe of its findings (`block` > `warn` > `pass`).

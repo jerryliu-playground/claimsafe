@@ -1,14 +1,22 @@
 "use client";
 
 import { useObject } from "@ai-sdk/react";
-import { useState } from "react";
-import { DraftSchema, type Brief, type Draft } from "@/lib/schema";
+import { useRef, useState } from "react";
+import { effectiveLevels } from "@/lib/compliance/summary";
+import { DraftSchema, type Brief, type Draft, type Finding } from "@/lib/schema";
+import { checkDraftAction } from "./actions";
 import { BriefForm } from "./brief-form";
 import { DraftView } from "./draft-view";
+import { FindingsPanel } from "./findings-panel";
 import { buttonSecondary } from "./ui";
 
 type DraftSource = "model" | "sample";
 type Failure = { kind: "invalid" } | { kind: "request"; message: string };
+type Check =
+  | { status: "idle" }
+  | { status: "checking" }
+  | { status: "done"; findings: Finding[] }
+  | { status: "error"; message: string };
 
 /** The server answers errors as JSON `{ error }`; useObject puts the body in `message`. */
 function requestErrorMessage(error: Error): string {
@@ -30,6 +38,37 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
   const [failure, setFailure] = useState<Failure | null>(null);
   const [status, setStatus] = useState("");
   const [lastBrief, setLastBrief] = useState<Brief | null>(null);
+  const [check, setCheck] = useState<Check>({ status: "idle" });
+  const checkRun = useRef(0); // ignores results for a draft that has since been replaced
+
+  async function runCheck(value: Draft) {
+    const run = ++checkRun.current;
+    setCheck({ status: "checking" });
+    setStatus("Checking the draft: rules, then AI review…");
+    try {
+      const result = await checkDraftAction(value);
+      if (run !== checkRun.current) return;
+      if (result.ok) {
+        const levels = Object.values(effectiveLevels(result.findings));
+        const blocks = levels.filter((l) => l === "block").length;
+        const warns = levels.filter((l) => l === "warn").length;
+        setCheck({ status: "done", findings: result.findings });
+        setStatus(`Check complete: ${blocks} blocked, ${warns} with warnings.`);
+      } else {
+        setCheck({ status: "error", message: result.problems ? `${result.error} ${result.problems.join("; ")}` : result.error });
+        setStatus("");
+      }
+    } catch {
+      if (run !== checkRun.current) return;
+      setCheck({ status: "error", message: "The check could not reach the server. Try again." });
+      setStatus("");
+    }
+  }
+
+  function resetCheck() {
+    checkRun.current++;
+    setCheck({ status: "idle" });
+  }
 
   const { object, submit, isLoading, stop, clear } = useObject({
     api: "/api/generate",
@@ -39,6 +78,7 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
         const sentences = finished.sections.reduce((n, s) => n + s.sentences.length, 0);
         setDraft({ value: finished, source: "model" });
         setStatus(`Draft ready: ${sentences} sentences in ${finished.sections.length} sections.`);
+        void runCheck(finished);
       } else if (error) {
         clear();
         setFailure({ kind: "invalid" });
@@ -55,6 +95,7 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
   function generate(brief: Brief) {
     setLastBrief(brief);
     setDraft(null);
+    resetCheck();
     setFailure(null);
     setStatus("Generating draft…");
     submit(brief);
@@ -65,6 +106,7 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
     setFailure(null);
     setDraft({ value: sampleDraft, source: "sample" });
     setStatus("Sample draft loaded (SPEC §6 Step 3). No AI call was made.");
+    void runCheck(sampleDraft);
   }
 
   function cancel() {
@@ -73,7 +115,8 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
     setStatus("Generation stopped.");
   }
 
-  const currentStep = draft ? 1 : 0;
+  const currentStep = !draft ? (isLoading ? 1 : 0) : check.status === "done" ? 3 : 2;
+  const levels = check.status === "done" ? effectiveLevels(check.findings) : undefined;
 
   return (
     <div className="flex flex-col gap-10">
@@ -84,7 +127,7 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
       <nav aria-label="Editor steps">
         <ol className="flex flex-wrap gap-2 text-sm">
           {STEPS.map((step, i) => {
-            const state = i < currentStep ? "done" : i === currentStep ? "current" : i <= 1 ? "next" : "not available yet";
+            const state = i < currentStep ? "done" : i === currentStep ? "current" : i <= 2 ? "next" : "not available yet";
             return (
               <li
                 key={step}
@@ -151,7 +194,7 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
         )}
 
         {draft ? (
-          <DraftView draft={draft.value} />
+          <DraftView draft={draft.value} levels={levels} />
         ) : isLoading && object ? (
           <DraftView draft={object} />
         ) : (
@@ -159,9 +202,29 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
         )}
       </section>
 
+      <section aria-labelledby="step-check" aria-busy={check.status === "checking"} className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="step-check" className="text-xl font-semibold">
+            3. Compliance check
+          </h2>
+          {draft && check.status !== "checking" && (
+            <button type="button" className={buttonSecondary} onClick={() => void runCheck(draft.value)}>
+              Re-check
+            </button>
+          )}
+        </div>
+        {!draft && <p className="text-zinc-600">Rules and AI review findings for each sentence. Available once there is a draft.</p>}
+        {check.status === "checking" && <p className="text-zinc-700">Checking: rules, then AI review (a few seconds)…</p>}
+        {check.status === "error" && (
+          <p role="alert" className="rounded-lg border border-red-700 bg-red-50 p-4 font-medium text-red-900">
+            {check.message}
+          </p>
+        )}
+        {check.status === "done" && <FindingsPanel findings={check.findings} />}
+      </section>
+
       {(
         [
-          ["step-check", "3. Compliance check", "Rules and AI review findings for each sentence."],
           ["step-approval", "4. Approval", "Accept, edit or reject each finding."],
           ["step-publish", "5. Publish", "Publish the approved copy to Contentful."],
         ] as const

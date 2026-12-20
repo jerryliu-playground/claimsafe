@@ -25,6 +25,7 @@ All content is fictional (drug: Lumiprex, company: Northvale Pharma). Never use 
 app/
   lumiprex/            public brand page (server component, reads Contentful)
   editor/              internal editor (client components): brief → draft → findings → approval → publish
+                       actions.ts: Server Actions (checkDraftAction), each re-checks editor auth
   api/generate/        route handler: brief in, streamed draft out (useObject)
 lib/
   schema/              zod schemas (claim, brand page, brief, draft, finding) — single source of truth; tests next to them (*.test.ts)
@@ -32,7 +33,10 @@ lib/
   auth/editor-auth.ts  Basic auth for the editor (pure check + guard), used by proxy.ts and endpoints
   compliance/
     rules.ts           deterministic checks (no network)
-    review.ts          AI review layer
+    review-core.ts     AI review: prompt, output schema (target + reason, no level), flags → warn findings (pure, tested)
+    review.ts          AI review model call (server-only; failures become an AI_REVIEW_UNAVAILABLE warn)
+    check.ts           checkDraft: parse + rules + AI review (server-only; the result that counts)
+    summary.ts         effective level per target, counts (pure)
     library.ts         claims library + banned terms + safety template, from seed/approved-claims.json
   contentful/          content model (content-model.ts), delivery + management clients
 seed/                  fictional claims, banned terms, brief, brand page, Step 3 sample draft; load.ts validates them

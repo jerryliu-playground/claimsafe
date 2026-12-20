@@ -4,6 +4,9 @@ import sampleDraftJson from "@/seed/draft-lumiprex-step3.json";
 import { BriefSchema, DraftSchema } from "@/lib/schema";
 import { Editor } from "./editor";
 
+/** The compliance check Server Action includes an AI review call (up to ~30 s). */
+export const maxDuration = 60;
+
 export const metadata: Metadata = {
   title: "Editor | ClaimSafe (fictional demo)",
   description: "Internal editor: brief, AI draft, compliance check, approval, publish.",

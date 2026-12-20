@@ -1,10 +1,15 @@
 import "server-only";
 import { anthropic } from "@ai-sdk/anthropic";
 
-/** The one place the generation model is chosen. Reads ANTHROPIC_API_KEY. */
+/** The one place the models are chosen. Reads ANTHROPIC_API_KEY. */
 export const GENERATION_MODEL_ID = "claude-sonnet-5-5";
 
 export const generationModel = () => anthropic(GENERATION_MODEL_ID);
+
+/** The AI review layer's model (SPEC §4.3). */
+export const REVIEW_MODEL_ID = "claude-sonnet-5-5";
+
+export const reviewModel = () => anthropic(REVIEW_MODEL_ID);
 
 export const isModelConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
 

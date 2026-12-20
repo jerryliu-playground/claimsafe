@@ -1,0 +1,47 @@
+{
+  "_note": "Fictional demo data. The deliberately flawed AI draft from SPEC §6 Step 3, used by the rules-layer golden test and the editor's \"Load sample draft\" button. Keep in sync with SPEC.md.",
+  "title": "Fewer migraine days. More of your own time.",
+  "sections": [
+    {
+      "heading": "What Lumiprex can do for you",
+      "sentences": [
+        {
+          "id": "s1",
+          "text": "Lumiprex is used to help prevent migraine in adults.",
+          "claimId": "C4"
+        },
+        {
+          "id": "s2",
+          "text": "In a clinical trial, patients had an average of 4.2 fewer migraine days a month.",
+          "claimId": "C1"
+        },
+        {
+          "id": "s3",
+          "text": "Many people feel much better in the first week.",
+          "claimId": "C3"
+        },
+        {
+          "id": "s4",
+          "text": "Lumiprex can help you say goodbye to migraine completely.",
+          "claimId": null
+        }
+      ]
+    },
+    {
+      "heading": "Fits into your life",
+      "sentences": [
+        {
+          "id": "s5",
+          "text": "One injection a month, done at home.",
+          "claimId": "C2"
+        },
+        {
+          "id": "s6",
+          "text": "Never miss another day of work because of a headache.",
+          "claimId": null
+        }
+      ]
+    }
+  ],
+  "safetyInfo": null
+}

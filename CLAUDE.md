@@ -26,13 +26,13 @@ app/
   lumiprex/            public brand page (server component, reads Contentful)
   editor/              internal editor: brief → draft → findings → approval → publish
 lib/
-  schema/              zod schemas (draft, brief, finding) — single source of truth
+  schema/              zod schemas (claim, brand page, brief, draft, finding) — single source of truth; tests next to them (*.test.ts)
   generate/            model calls (server-only)
   compliance/
     rules.ts           deterministic checks (no network)
     review.ts          AI review layer
   contentful/          content model (content-model.ts), delivery + management clients
-seed/                  fictional claims, banned terms, brief, brand page; load.ts validates them
+seed/                  fictional claims, banned terms, brief, brand page, Step 3 sample draft; load.ts validates them
 scripts/               seed.ts (Contentful import)
 evals/                 cases.json, runner, scoring
 ```
@@ -50,11 +50,11 @@ Available now:
 - `npm run start` — serve the production build
 - `npm run lint` — ESLint (`eslint` with `next/core-web-vitals` + `next/typescript`)
 - `npm run typecheck` — `tsc --noEmit`
+- `npm test` — Vitest unit tests, run once (`vitest run`). Pure code only: no network, no env vars. `npm run test:watch` for watch mode, `npm run test:coverage` for a v8 coverage report of `lib/`. Config: `vitest.config.mts` (`.mts` because the package is CommonJS; `@/` alias to the repo root). Vitest 4, because Vitest 5 needs Node ≥ 22.12 and local Node is 20.
 - `npm run seed` — create/update the content types and import `seed/` into Contentful (Management API; reads `.env.local`). Safe to re-run: stable IDs, unchanged items skipped. The management token must be granted access to the space's organization, or every call fails with `OrganizationAccessGrantRequired`.
 
 Planned (script not added yet; add it to `package.json` when the feature lands):
 
-- `npm test` — Vitest unit tests (rules layer, no API calls) (Day 2)
 - `npm run eval` — run `evals/` (calls the model; costs credits) (Day 3)
 
 ## Conventions

@@ -183,13 +183,15 @@ Banned terms: cure, cures, guaranteed, 100%, completely, permanently, no side ef
 | s6 never miss another day of work | warn | AI review | No number for rules to catch, but implies migraines stop entirely: implied efficacy claim |
 | Whole page | block | rules | References C1 and C3, but `safetyInfo` is empty |
 
+The table shows the effective level per sentence (the most severe finding). The AI reviewer may add more warnings, for example on s3 and s4 (already blocked) or on the title ("More of your own time" implies a lifestyle benefit). Its output varies between runs. It can only add warnings, never pass or block.
+
 ### Step 5 — Human approval
 
 1. s3: replace with C3's approved wording.
 2. s4: delete.
 3. s6: rewrite as "Talk to your doctor about whether Lumiprex is right for you." (not an efficacy claim).
 4. Safety info: "Insert standard safety information" adds C5 and the required boilerplate from a template.
-5. Re-check: everything passes, and "Publish to Contentful" becomes available.
+5. Re-check: the rules pass everything. The AI reviewer may still warn, typically about the title (no approved claim supports "More of your own time") and sometimes about s2 (4.2 days quoted without the placebo figure). The human keeps the copy and dismisses each warning with a note, which is recorded. "Publish to Contentful" then becomes available.
 
 ### Step 6 — Published page (what patients see)
 
@@ -317,7 +319,7 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
   An untagged sentence with no banned term and no number is a rules `pass`: implied claims are the AI review layer's job.
 - Page finding: if any sentence references a claim with `requiresSafetyInfo` (even a sentence that is itself blocked) and `safetyInfo` is `null` or blank → `block` (`SAFETY_INFO_MISSING`), naming the claims. Banned terms in `title`, a section `heading` or `safetyInfo` also block on the page finding. Otherwise `pass`.
 - **Golden test:** on the §6 Step 3 draft with `seed/approved-claims.json`, `checkRules` returns exactly: s1 `pass` (C4), s2 `pass` (C1), s3 `block` (`LOW_SIMILARITY`), s4 `block` (`BANNED_TERM` "completely"), s5 `pass` (C2), s6 `pass`, page `block` (`SAFETY_INFO_MISSING`, C1 and C3). These are the rules rows of §6 Step 4; s6's `warn` comes from the AI layer.
-- **Golden test after approval:** the §6 Step 5 result (s3 replaced with C3's text, s4 deleted, s6 rewritten, safety info from `safetyInfoTemplate`) returns no `block` and no `warn`.
+- **Golden test after approval:** the §6 Step 5 result (s3 replaced with C3's text, s4 deleted, s6 rewritten, safety info from `safetyInfoTemplate`) returns no `block` and no `warn` from the rules layer. (The AI layer may still warn; a human dismisses those, §6 Step 5.)
 - Unit tests also cover each rule on its own: unknown claimId, a claim's exact approved text (passes), similarity just above and below the threshold, every banned term including case and word-boundary cases, a number not in the claim, a number in an untagged sentence, safety info required vs. not required, banned term in the title. The rules layer has ≥ 90% line coverage (`vitest run --coverage` on `lib/compliance/rules.ts`).
 
 **3b. AI review layer (`lib/compliance/review.ts`)**
@@ -344,7 +346,7 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 **Day 2 done when**
 
 - `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` pass.
-- On the production deployment, behind Basic auth: load the sample draft → findings match §6 Step 4 → apply the §6 Step 5 changes → re-check passes → publish → `/lumiprex` shows the new copy. Then generate from the seed brief once end to end.
+- On the production deployment, behind Basic auth: load the sample draft → findings match §6 Step 4 → apply the §6 Step 5 changes → re-check: no blocks; dismiss any AI warnings with a note → publish → `/lumiprex` shows the new copy. Then generate from the seed brief once end to end.
 - `NOTES.md` has the Day 2 session entry.
 
 **Day 3 — Evals, CI, polish (~5–6 h)**

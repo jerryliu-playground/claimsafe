@@ -33,6 +33,7 @@ Short records of choices and why (lightweight ADRs).
 | 2026-12-19 | Claims library, banned terms and safety template read from `seed/approved-claims.json` at runtime | Banned terms and template aren't in the Contentful model; one source for generation and checks, same file the seed imports | Read claims from Contentful Delivery API |
 | 2026-12-19 | Generation via route handler + `useObject`, not a Server Action | AI SDK 7 documents this pairing for streamed objects (`streamText` + `Output.object` + `createTextStreamResponse`) | Server Action with RSC streaming |
 | 2026-12-19 | Rules similarity = token coverage with light stemming, threshold 0.5 | Deterministic and explainable; separates Step 3 (passes 0.60–1.00, s3 0.14) | Levenshtein, embeddings |
+| 2026-12-19 | AI reviewer stays strict; its warnings on the approved Step 5 copy (title, sometimes s2) are dismissed by a human with a note | Both flags are defensible MLR points; warns need a human anyway; tune only with eval numbers (Day 3) | Loosen the review prompt now to make Step 5 pass clean |
 
 ---
 

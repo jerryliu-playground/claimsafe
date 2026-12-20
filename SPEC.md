@@ -270,8 +270,8 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 
 **Day 2 — Generation, compliance, approval (~6–7 h)**
 
-- [ ] Editor page and brief form
-- [ ] Structured generation with the AI SDK (zod schema, streaming)
+- [x] Editor page and brief form
+- [x] Structured generation with the AI SDK (zod schema, streaming)
 - [ ] Rules layer + unit tests, then the AI review layer
 - [ ] Approval UI and publish to Contentful
 

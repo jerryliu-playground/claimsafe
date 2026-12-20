@@ -4,13 +4,30 @@
     {
       "name": "prod",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "start"],
+      "runtimeArgs": [
+        "run",
+        "start"
+      ],
       "port": 3000
     },
     {
       "name": "dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "dev-editor-open",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "EDITOR_BASIC_AUTH=",
+        "npm",
+        "run",
+        "dev"
+      ],
       "port": 3000
     }
   ]

@@ -24,11 +24,12 @@ All content is fictional (drug: Lumiprex, company: Northvale Pharma). Never use 
 ```
 app/
   lumiprex/            public brand page (server component, reads Contentful)
-  editor/              internal editor: brief → draft → findings → approval → publish
+  editor/              internal editor (client components): brief → draft → findings → approval → publish
   api/generate/        route handler: brief in, streamed draft out (useObject)
 lib/
   schema/              zod schemas (claim, brand page, brief, draft, finding) — single source of truth; tests next to them (*.test.ts)
   generate/            model.ts (model ID, server-only), draft.ts (streamDraft, server-only), prompt.ts (pure, tested)
+  auth/editor-auth.ts  Basic auth for the editor (pure check + guard), used by proxy.ts and endpoints
   compliance/
     rules.ts           deterministic checks (no network)
     review.ts          AI review layer
@@ -53,6 +54,7 @@ Available now:
 - `npm run lint` — ESLint (`eslint` with `next/core-web-vitals` + `next/typescript`)
 - `npm run typecheck` — `tsc --noEmit`
 - `npm test` — Vitest unit tests, run once (`vitest run`). Pure code only: no network, no env vars. `npm run test:watch` for watch mode, `npm run test:coverage` for a v8 coverage report of `lib/`. Config: `vitest.config.mts` (`.mts` because the package is CommonJS; `@/` alias to the repo root). Vitest 4, because Vitest 5 needs Node ≥ 22.12 and local Node is 20.
+- Launch config `dev-editor-open` (`.claude/launch.json`) runs `npm run dev` with `EDITOR_BASIC_AUTH` blanked, for checking the editor in the browser pane without credentials.
 - `npm run seed` — create/update the content types and import `seed/` into Contentful (Management API; reads `.env.local`). Safe to re-run: stable IDs, unchanged items skipped. The management token must be granted access to the space's organization, or every call fails with `OrganizationAccessGrantRequired`.
 
 Planned (script not added yet; add it to `package.json` when the feature lands):
@@ -79,6 +81,7 @@ Never commit `.env*` files. Expected variables:
 - `CONTENTFUL_ENVIRONMENT`
 - `CONTENTFUL_DELIVERY_TOKEN`
 - `CONTENTFUL_MANAGEMENT_TOKEN`
+- `EDITOR_BASIC_AUTH` — `user:password` for `/editor` and its API (checked in `proxy.ts` and again in each endpoint). Unset: editor open in dev, 404 in production.
 
 ## Workflow
 

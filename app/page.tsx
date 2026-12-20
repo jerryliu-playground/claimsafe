@@ -26,6 +26,19 @@ export default function Home() {
                 (published content, read from Contentful)
               </span>
             </li>
+            <li>
+              <Link
+                href="/editor"
+                prefetch={false}
+                className="font-medium text-blue-700 underline underline-offset-4 hover:text-blue-900 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:text-blue-300 dark:hover:text-blue-100 dark:focus-visible:outline-blue-300"
+              >
+                Content editor
+              </Link>
+              <span className="text-zinc-700 dark:text-zinc-300">
+                {" "}
+                (internal, password protected)
+              </span>
+            </li>
           </ul>
         </nav>
       </main>

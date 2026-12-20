@@ -1,4 +1,5 @@
 import { createTextStreamResponse, toTextStream } from "ai";
+import { guardEditorRequest } from "@/lib/auth/editor-auth";
 import { streamDraft } from "@/lib/generate/draft";
 import { isModelConfigured } from "@/lib/generate/model";
 import { BriefSchema } from "@/lib/schema";
@@ -12,6 +13,9 @@ export const maxDuration = 60;
  * the brief's fields reach the prompt.
  */
 export async function POST(request: Request) {
+  const denied = guardEditorRequest(request.headers);
+  if (denied) return denied;
+
   let body: unknown;
   try {
     body = await request.json();

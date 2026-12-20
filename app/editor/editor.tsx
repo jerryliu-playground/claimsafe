@@ -2,20 +2,23 @@
 
 import { useObject } from "@ai-sdk/react";
 import { useRef, useState } from "react";
+import { isDismissalCurrent, publishGate, type PublishGate } from "@/lib/approval/gate";
 import { effectiveLevels } from "@/lib/compliance/summary";
-import { DraftSchema, type Brief, type Draft, type Finding } from "@/lib/schema";
+import { DraftSchema, type Brief, type ClaimsLibrary, type Dismissal, type Draft, type Finding } from "@/lib/schema";
 import { checkDraftAction } from "./actions";
+import { ApprovalWorkspace } from "./approval-workspace";
 import { BriefForm } from "./brief-form";
+import { DiffView } from "./diff-view";
 import { DraftView } from "./draft-view";
-import { FindingsPanel } from "./findings-panel";
-import { buttonSecondary } from "./ui";
+import { FindingsSummary } from "./findings-panel";
+import { buttonPrimary, buttonSecondary } from "./ui";
 
 type DraftSource = "model" | "sample";
 type Failure = { kind: "invalid" } | { kind: "request"; message: string };
 type Check =
   | { status: "idle" }
   | { status: "checking" }
-  | { status: "done"; findings: Finding[] }
+  | { status: "done"; findings: Finding[]; checkedDraft: Draft }
   | { status: "error"; message: string };
 
 /** The server answers errors as JSON `{ error }`; useObject puts the body in `message`. */
@@ -31,10 +34,22 @@ function requestErrorMessage(error: Error): string {
   return "The request failed. Check your connection and try again.";
 }
 
+const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
+
 const STEPS = ["Brief", "Draft", "Compliance check", "Approval", "Publish"] as const;
 
-export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sampleDraft: Draft }) {
-  const [draft, setDraft] = useState<{ value: Draft; source: DraftSource } | null>(null);
+export function Editor({
+  initialBrief,
+  sampleDraft,
+  library,
+}: {
+  initialBrief: Brief;
+  sampleDraft: Draft;
+  library: ClaimsLibrary;
+}) {
+  /** The AI draft as generated (or the sample), and the human-edited copy. */
+  const [draft, setDraft] = useState<{ original: Draft; current: Draft; source: DraftSource } | null>(null);
+  const [dismissals, setDismissals] = useState<Dismissal[]>([]);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [status, setStatus] = useState("");
   const [lastBrief, setLastBrief] = useState<Brief | null>(null);
@@ -52,7 +67,7 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
         const levels = Object.values(effectiveLevels(result.findings));
         const blocks = levels.filter((l) => l === "block").length;
         const warns = levels.filter((l) => l === "warn").length;
-        setCheck({ status: "done", findings: result.findings });
+        setCheck({ status: "done", findings: result.findings, checkedDraft: value });
         setStatus(`Check complete: ${blocks} blocked, ${warns} with warnings.`);
       } else {
         setCheck({ status: "error", message: result.problems ? `${result.error} ${result.problems.join("; ")}` : result.error });
@@ -65,9 +80,11 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
     }
   }
 
-  function resetCheck() {
-    checkRun.current++;
-    setCheck({ status: "idle" });
+  function startDraft(value: Draft, source: DraftSource, announcement: string) {
+    setDraft({ original: value, current: value, source });
+    setDismissals([]);
+    setStatus(announcement);
+    void runCheck(value);
   }
 
   const { object, submit, isLoading, stop, clear } = useObject({
@@ -76,9 +93,7 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
     onFinish: ({ object: finished, error }) => {
       if (finished) {
         const sentences = finished.sections.reduce((n, s) => n + s.sentences.length, 0);
-        setDraft({ value: finished, source: "model" });
-        setStatus(`Draft ready: ${sentences} sentences in ${finished.sections.length} sections.`);
-        void runCheck(finished);
+        startDraft(finished, "model", `Draft ready: ${sentences} sentences in ${finished.sections.length} sections.`);
       } else if (error) {
         clear();
         setFailure({ kind: "invalid" });
@@ -95,7 +110,9 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
   function generate(brief: Brief) {
     setLastBrief(brief);
     setDraft(null);
-    resetCheck();
+    setDismissals([]);
+    checkRun.current++;
+    setCheck({ status: "idle" });
     setFailure(null);
     setStatus("Generating draft…");
     submit(brief);
@@ -104,9 +121,7 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
   function loadSample() {
     clear();
     setFailure(null);
-    setDraft({ value: sampleDraft, source: "sample" });
-    setStatus("Sample draft loaded (SPEC §6 Step 3). No AI call was made.");
-    void runCheck(sampleDraft);
+    startDraft(sampleDraft, "sample", "Sample draft loaded (SPEC §6 Step 3). No AI call was made.");
   }
 
   function cancel() {
@@ -115,8 +130,36 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
     setStatus("Generation stopped.");
   }
 
-  const currentStep = !draft ? (isLoading ? 1 : 0) : check.status === "done" ? 3 : 2;
-  const levels = check.status === "done" ? effectiveLevels(check.findings) : undefined;
+  function editDraft(next: Draft, announcement: string) {
+    if (!draft) return;
+    setDraft({ ...draft, current: next });
+    // A dismissal is tied to the exact text it was made on: edits void it.
+    setDismissals((ds) => ds.filter((d) => isDismissalCurrent(next, d)));
+    setStatus(`${announcement} Re-check before publishing.`);
+  }
+
+  function dismiss(dismissal: Dismissal) {
+    setDismissals((ds) => [...ds.filter((d) => d.target !== dismissal.target), dismissal]);
+    setStatus(`Kept ${dismissal.target === "page" ? "the page" : dismissal.target} as is; note recorded.`);
+  }
+
+  function undoDismiss(target: string) {
+    setDismissals((ds) => ds.filter((d) => d.target !== target));
+    setStatus(`Keep as is undone for ${target === "page" ? "the page" : target}.`);
+  }
+
+  const checked = draft && check.status === "done" && sameDraft(draft.current, check.checkedDraft);
+  const gate: PublishGate = !draft
+    ? { ok: false, reasons: ["Create a draft first."] }
+    : check.status === "checking"
+      ? { ok: false, reasons: ["Wait for the compliance check to finish."] }
+      : check.status !== "done"
+        ? { ok: false, reasons: ["Run the compliance check."] }
+        : !checked
+          ? { ok: false, reasons: ["The copy changed since the last check: re-check it."] }
+          : publishGate(draft.current, check.findings, dismissals);
+
+  const currentStep = !draft ? (isLoading ? 1 : 0) : check.status !== "done" ? 2 : gate.ok ? 4 : 3;
 
   return (
     <div className="flex flex-col gap-10">
@@ -127,7 +170,7 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
       <nav aria-label="Editor steps">
         <ol className="flex flex-wrap gap-2 text-sm">
           {STEPS.map((step, i) => {
-            const state = i < currentStep ? "done" : i === currentStep ? "current" : i <= 2 ? "next" : "not available yet";
+            const state = i < currentStep ? "done" : i === currentStep ? "current" : "next";
             return (
               <li
                 key={step}
@@ -162,7 +205,8 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
           </h2>
           {draft && (
             <p className="text-sm text-zinc-700">
-              {draft.source === "sample" ? "Sample draft (SPEC §6 Step 3, deliberately flawed)" : "Generated by AI"}
+              {draft.source === "sample" ? "Sample draft (SPEC §6 Step 3, deliberately flawed)" : "Generated by AI"}, as
+              originally drafted
             </p>
           )}
         </div>
@@ -194,7 +238,12 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
         )}
 
         {draft ? (
-          <DraftView draft={draft.value} levels={levels} />
+          <details>
+            <summary className="cursor-pointer font-medium">Show the original draft</summary>
+            <div className="mt-3">
+              <DraftView draft={draft.original} />
+            </div>
+          </details>
         ) : isLoading && object ? (
           <DraftView draft={object} />
         ) : (
@@ -208,7 +257,7 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
             3. Compliance check
           </h2>
           {draft && check.status !== "checking" && (
-            <button type="button" className={buttonSecondary} onClick={() => void runCheck(draft.value)}>
+            <button type="button" className={checked ? buttonSecondary : buttonPrimary} onClick={() => void runCheck(draft.current)}>
               Re-check
             </button>
           )}
@@ -220,23 +269,81 @@ export function Editor({ initialBrief, sampleDraft }: { initialBrief: Brief; sam
             {check.message}
           </p>
         )}
-        {check.status === "done" && <FindingsPanel findings={check.findings} />}
+        {check.status === "done" && (
+          <>
+            {!checked && (
+              <p className="rounded-md border border-amber-800 bg-amber-50 p-3 font-medium text-amber-900">
+                The copy changed since this check. Re-check before publishing.
+              </p>
+            )}
+            <FindingsSummary findings={check.findings} />
+          </>
+        )}
       </section>
 
-      {(
-        [
-          ["step-approval", "4. Approval", "Accept, edit or reject each finding."],
-          ["step-publish", "5. Publish", "Publish the approved copy to Contentful."],
-        ] as const
-      ).map(([id, title, description]) => (
-        <section key={id} aria-labelledby={id} className="flex flex-col gap-2 text-zinc-600">
-          <h2 id={id} className="text-xl font-semibold">
-            {title}
-          </h2>
-          <p>{description}</p>
-          <p className="text-sm">{draft ? "Not built yet." : "Available once there is a draft."}</p>
-        </section>
-      ))}
+      <section aria-labelledby="step-approval" className="flex flex-col gap-4">
+        <h2 id="step-approval" className="text-xl font-semibold">
+          4. Approval
+        </h2>
+        {draft && check.status === "done" ? (
+          <>
+            <p className="text-zinc-700">
+              For each flag: <strong>accept</strong> the fix (use approved wording, delete), <strong>edit</strong> the
+              copy, or <strong>keep it as is</strong> with a note (warnings only; a block must be fixed).
+            </p>
+            <ApprovalWorkspace
+              draft={draft.current}
+              findings={check.findings}
+              checkedDraft={check.checkedDraft}
+              dismissals={dismissals}
+              library={library}
+              onChange={editDraft}
+              onDismiss={dismiss}
+              onUndoDismiss={undoDismiss}
+            />
+            <div className="flex flex-col gap-3">
+              <h3 className="text-lg font-semibold">Changes from the AI draft</h3>
+              <DiffView original={draft.original} current={draft.current} />
+            </div>
+          </>
+        ) : (
+          <p className="text-zinc-600">Accept, edit or reject each finding. Available after the compliance check.</p>
+        )}
+      </section>
+
+      <section aria-labelledby="step-publish" className="flex flex-col gap-4">
+        <h2 id="step-publish" className="text-xl font-semibold">
+          5. Publish
+        </h2>
+        <div className="flex flex-col gap-3">
+          <div>
+            <button
+              type="button"
+              className={buttonPrimary}
+              disabled
+              aria-describedby="publish-blockers"
+            >
+              Publish to Contentful
+            </button>
+          </div>
+          <div id="publish-blockers">
+            {gate.ok ? (
+              <p className="text-green-900">
+                Ready: no blocks, every warning resolved. (Publishing to Contentful is the next build step.)
+              </p>
+            ) : (
+              <>
+                <p className="font-medium">Publishing is disabled:</p>
+                <ul className="list-disc pl-6">
+                  {gate.reasons.map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

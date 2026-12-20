@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import briefJson from "@/seed/brief-lumiprex-home.json";
 import sampleDraftJson from "@/seed/draft-lumiprex-step3.json";
+import { getClaimsLibrary } from "@/lib/compliance/library";
 import { BriefSchema, DraftSchema } from "@/lib/schema";
 import { Editor } from "./editor";
 
@@ -30,7 +31,7 @@ export default function EditorPage() {
       </header>
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
-        <Editor initialBrief={initialBrief} sampleDraft={sampleDraft} />
+        <Editor initialBrief={initialBrief} sampleDraft={sampleDraft} library={getClaimsLibrary()} />
       </main>
 
       <footer className="border-t border-zinc-200">

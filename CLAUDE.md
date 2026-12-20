@@ -28,9 +28,10 @@ app/
                        actions.ts: Server Actions (checkDraftAction), each re-checks editor auth
   api/generate/        route handler: brief in, streamed draft out (useObject)
 lib/
-  schema/              zod schemas (claim, brand page, brief, draft, finding) — single source of truth; tests next to them (*.test.ts)
+  schema/              zod schemas (claim, brand page, brief, draft, finding, dismissal) — single source of truth; tests next to them (*.test.ts)
   generate/            model.ts (model ID, server-only), draft.ts (streamDraft, server-only), prompt.ts (pure, tested)
   auth/editor-auth.ts  Basic auth for the editor (pure check + guard), used by proxy.ts and endpoints
+  approval/            edits.ts (draft edits), gate.ts (publish gate + dismissal matching), diff.ts — pure, tested; used by the UI and the publish action
   compliance/
     rules.ts           deterministic checks (no network)
     review-core.ts     AI review: prompt, output schema (target + reason, no level), flags → warn findings (pure, tested)
@@ -58,6 +59,7 @@ Available now:
 - `npm run lint` — ESLint (`eslint` with `next/core-web-vitals` + `next/typescript`)
 - `npm run typecheck` — `tsc --noEmit`
 - `npm test` — Vitest unit tests, run once (`vitest run`). Pure code only: no network, no env vars. `npm run test:watch` for watch mode, `npm run test:coverage` for a v8 coverage report of `lib/`. Config: `vitest.config.mts` (`.mts` because the package is CommonJS; `@/` alias to the repo root). Vitest 4, because Vitest 5 needs Node ≥ 22.12 and local Node is 20.
+- Browser checks with Basic auth: credentials in the URL (`http://user:pass@host/…`) break `fetch` (Server Actions fail with "Request cannot be constructed from a URL that includes credentials"). Load once with them, then navigate to the clean URL; the browser reuses the login.
 - Launch config `dev-editor-open` (`.claude/launch.json`) runs `npm run dev` with `EDITOR_BASIC_AUTH` blanked, for checking the editor in the browser pane without credentials.
 - `npm run seed` — create/update the content types and import `seed/` into Contentful (Management API; reads `.env.local`). Safe to re-run: stable IDs, unchanged items skipped. The management token must be granted access to the space's organization, or every call fails with `OrganizationAccessGrantRequired`.
 

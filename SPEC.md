@@ -332,6 +332,7 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 **4. Approval UI and publish to Contentful**
 
 - Layout: the draft on the left, findings on the right (stacked on narrow screens). Each finding shows its level as text and colour (not colour alone), its layer and its reason, and is linked to its sentence.
+- Pure logic in `lib/approval/` (edits, publish gate, diff), unit tested and shared with the publish action.
 - Actions per flagged sentence: **accept** the suggested fix ("Use approved wording" when the sentence has a known claimId, "Delete sentence"), **edit** the text (and its claimId tag) inline, or **reject** the flag ("Keep as is", with a required note). Reject is available for `warn` only: a `block` is resolved only when a re-check no longer reports it.
 - Safety info is set only with "Insert standard safety information", which copies `safetyInfoTemplate`. It is shown read-only (MVP: no free-text safety info).
 - Any edit marks the draft "not checked"; "Re-check" runs `checkDraft` on the server again. A dismissal is tied to the sentence id and its exact text, so editing a sentence voids its dismissal.

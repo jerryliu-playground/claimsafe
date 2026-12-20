@@ -274,8 +274,8 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 
 - [x] Editor page and brief form
 - [x] Structured generation with the AI SDK (zod schema, streaming)
-- [ ] Rules layer + unit tests, then the AI review layer
-- [ ] Approval UI and publish to Contentful
+- [x] Rules layer + unit tests, then the AI review layer
+- [x] Approval UI and publish to Contentful
 
 #### Day 2 acceptance criteria
 
@@ -386,4 +386,4 @@ The biggest risk is building too much and finishing nothing properly. Rule: no s
 - [ ] Public or private repo (public recommended)
 - [ ] Which stretch items to pick for Day 4
 - [ ] Editor access control: default is HTTP Basic auth via `EDITOR_BASIC_AUTH` (Day 2 item 1); auth beyond that stays out of scope
-- [ ] Publish target: default is updating the seeded `page-lumiprex` entry in place, so the editor overwrites the seed copy (re-running `npm run seed` restores it)
+- [x] Publish target: the seeded `page-lumiprex` entry is updated in place, so the editor overwrites the seed copy (re-running `npm run seed` restores it). Section entries are content-addressed (`section-lumiprex-<hash>`): publishing writes new sections first and switches the page's links last, so a failed publish never changes the live page. Superseded sections stay in Contentful, unlinked

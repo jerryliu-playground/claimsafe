@@ -34,6 +34,7 @@ Short records of choices and why (lightweight ADRs).
 | 2026-12-19 | Generation via route handler + `useObject`, not a Server Action | AI SDK 7 documents this pairing for streamed objects (`streamText` + `Output.object` + `createTextStreamResponse`) | Server Action with RSC streaming |
 | 2026-12-19 | Rules similarity = token coverage with light stemming, threshold 0.5 | Deterministic and explainable; separates Step 3 (passes 0.60–1.00, s3 0.14) | Levenshtein, embeddings |
 | 2026-12-19 | AI reviewer stays strict; its warnings on the approved Step 5 copy (title, sometimes s2) are dismissed by a human with a note | Both flags are defensible MLR points; warns need a human anyway; tune only with eval numbers (Day 3) | Loosen the review prompt now to make Step 5 pass clean |
+| 2026-12-19 | Content-addressed section entries (`section-lumiprex-<hash>`); page links switched last | A failed publish never leaves the live page half-updated, and the seed and editor share one mapping | Update `section-lumiprex-<n>` in place (a mid-publish failure could mix old and new copy) |
 
 ---
 

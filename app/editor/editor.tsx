@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { isDismissalCurrent, publishGate, type PublishGate } from "@/lib/approval/gate";
 import { effectiveLevels } from "@/lib/compliance/summary";
 import { DraftSchema, type Brief, type ClaimsLibrary, type Dismissal, type Draft, type Finding } from "@/lib/schema";
-import { checkDraftAction } from "./actions";
+import { checkDraftAction, publishDraftAction } from "./actions";
 import { ApprovalWorkspace } from "./approval-workspace";
 import { BriefForm } from "./brief-form";
 import { DiffView } from "./diff-view";
@@ -19,6 +19,12 @@ type Check =
   | { status: "idle" }
   | { status: "checking" }
   | { status: "done"; findings: Finding[]; checkedDraft: Draft }
+  | { status: "error"; message: string };
+type Publish =
+  | { status: "idle" }
+  | { status: "publishing" }
+  | { status: "published"; created: number; updated: number; unchanged: number }
+  | { status: "refused"; reasons: string[] }
   | { status: "error"; message: string };
 
 /** The server answers errors as JSON `{ error }`; useObject puts the body in `message`. */
@@ -54,6 +60,7 @@ export function Editor({
   const [status, setStatus] = useState("");
   const [lastBrief, setLastBrief] = useState<Brief | null>(null);
   const [check, setCheck] = useState<Check>({ status: "idle" });
+  const [publish, setPublish] = useState<Publish>({ status: "idle" });
   const checkRun = useRef(0); // ignores results for a draft that has since been replaced
 
   async function runCheck(value: Draft) {
@@ -83,6 +90,7 @@ export function Editor({
   function startDraft(value: Draft, source: DraftSource, announcement: string) {
     setDraft({ original: value, current: value, source });
     setDismissals([]);
+    setPublish({ status: "idle" });
     setStatus(announcement);
     void runCheck(value);
   }
@@ -133,6 +141,7 @@ export function Editor({
   function editDraft(next: Draft, announcement: string) {
     if (!draft) return;
     setDraft({ ...draft, current: next });
+    setPublish({ status: "idle" });
     // A dismissal is tied to the exact text it was made on: edits void it.
     setDismissals((ds) => ds.filter((d) => isDismissalCurrent(next, d)));
     setStatus(`${announcement} Re-check before publishing.`);
@@ -146,6 +155,32 @@ export function Editor({
   function undoDismiss(target: string) {
     setDismissals((ds) => ds.filter((d) => d.target !== target));
     setStatus(`Keep as is undone for ${target === "page" ? "the page" : target}.`);
+  }
+
+  async function publishDraft() {
+    if (!draft) return;
+    const sent = draft.current;
+    setPublish({ status: "publishing" });
+    setStatus("Publishing: the server re-checks the copy, then writes to Contentful…");
+    try {
+      const result = await publishDraftAction({ draft: sent, dismissals });
+      if (result.ok) {
+        const count = (o: string) => result.outcomes.filter((x) => x.outcome === o).length;
+        setPublish({ status: "published", created: count("created"), updated: count("updated"), unchanged: count("unchanged") });
+        setStatus("Published to Contentful.");
+      } else if (result.code === "BLOCKED") {
+        // The server's own re-check wins: show its findings.
+        setCheck({ status: "done", findings: result.findings, checkedDraft: sent });
+        setPublish({ status: "refused", reasons: result.reasons });
+        setStatus("Not published: the server's re-check needs your decision.");
+      } else {
+        setPublish({ status: "error", message: result.error });
+        setStatus("Not published.");
+      }
+    } catch {
+      setPublish({ status: "error", message: "The publish request could not reach the server. Nothing was published." });
+      setStatus("Not published.");
+    }
   }
 
   const checked = draft && check.status === "done" && sameDraft(draft.current, check.checkedDraft);
@@ -320,16 +355,44 @@ export function Editor({
             <button
               type="button"
               className={buttonPrimary}
-              disabled
+              disabled={!gate.ok || publish.status === "publishing" || publish.status === "published"}
               aria-describedby="publish-blockers"
+              onClick={() => void publishDraft()}
             >
-              Publish to Contentful
+              {publish.status === "publishing" ? "Publishing…" : "Publish to Contentful"}
             </button>
           </div>
           <div id="publish-blockers">
-            {gate.ok ? (
+            {publish.status === "published" ? (
+              <div role="status" className="flex flex-col gap-1 rounded-lg border border-green-800 bg-green-50 p-4 text-green-900">
+                <p className="font-medium">Published to Contentful.</p>
+                <p>
+                  {publish.created} created, {publish.updated} updated, {publish.unchanged} unchanged. The brand page
+                  shows the new copy within about a minute:{" "}
+                  <a href="/lumiprex" target="_blank" rel="noreferrer" className="font-medium underline">
+                    open /lumiprex
+                  </a>
+                  .
+                </p>
+              </div>
+            ) : publish.status === "refused" ? (
+              <div role="alert" className="flex flex-col gap-1 rounded-lg border border-red-700 bg-red-50 p-4 text-red-900">
+                <p className="font-medium">Not published. The server re-checked the copy and needs your decision:</p>
+                <ul className="list-disc pl-6">
+                  {publish.reasons.map((r) => (
+                    <li key={r}>{r}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : publish.status === "error" ? (
+              <p role="alert" className="rounded-lg border border-red-700 bg-red-50 p-4 font-medium text-red-900">
+                {publish.message}
+              </p>
+            ) : publish.status === "publishing" ? (
+              <p className="text-zinc-700">Re-checking on the server, then writing to Contentful (a few seconds)…</p>
+            ) : gate.ok ? (
               <p className="text-green-900">
-                Ready: no blocks, every warning resolved. (Publishing to Contentful is the next build step.)
+                Ready: no blocks, every warning resolved. The server re-checks before it publishes.
               </p>
             ) : (
               <>

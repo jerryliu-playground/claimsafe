@@ -25,13 +25,13 @@ All content is fictional (drug: Lumiprex, company: Northvale Pharma). Never use 
 app/
   lumiprex/            public brand page (server component, reads Contentful)
   editor/              internal editor (client components): brief → draft → findings → approval → publish
-                       actions.ts: Server Actions (checkDraftAction), each re-checks editor auth
+                       actions.ts: Server Actions (checkDraftAction, publishDraftAction), each re-checks editor auth
   api/generate/        route handler: brief in, streamed draft out (useObject)
 lib/
   schema/              zod schemas (claim, brand page, brief, draft, finding, dismissal) — single source of truth; tests next to them (*.test.ts)
   generate/            model.ts (model ID, server-only), draft.ts (streamDraft, server-only), prompt.ts (pure, tested)
   auth/editor-auth.ts  Basic auth for the editor (pure check + guard), used by proxy.ts and endpoints
-  approval/            edits.ts (draft edits), gate.ts (publish gate + dismissal matching), diff.ts — pure, tested; used by the UI and the publish action
+  approval/            edits.ts (draft edits), gate.ts (publish gate + dismissal matching), diff.ts, publish-guard.ts (server re-check + gate before any write) — pure, tested; used by the UI and the publish action
   compliance/
     rules.ts           deterministic checks (no network)
     review-core.ts     AI review: prompt, output schema (target + reason, no level), flags → warn findings (pure, tested)
@@ -39,7 +39,7 @@ lib/
     check.ts           checkDraft: parse + rules + AI review (server-only; the result that counts)
     summary.ts         effective level per target, counts (pure)
     library.ts         claims library + banned terms + safety template, from seed/approved-claims.json
-  contentful/          content model (content-model.ts), delivery + management clients
+  contentful/          content-model.ts; delivery.ts (reads); page-entries.ts (draft → brand page → entries, pure); management.ts (plain client + upsert, shared with seed; no server-only so tsx can run it); publish.ts (server-only publisher)
 seed/                  fictional claims, banned terms, brief, brand page, Step 3 sample draft; load.ts validates them
 scripts/               seed.ts (Contentful import)
 evals/                 cases.json, runner, scoring

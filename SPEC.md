@@ -17,10 +17,10 @@ The MVP is one end-to-end flow: brief → AI draft → compliance check → huma
 ### MVP (must have)
 
 - [x] Next.js brand page that reads a `brandPage` entry from Contentful and renders it
-- [ ] Editor page: enter a brief, AI generates structured content (title, sections of sentences, safety information)
-- [ ] Compliance check: every medical claim is matched against the approved-claims library; unapproved claims are flagged with a reason
-- [ ] Approval UI: accept, edit or reject each flag; publishing to Contentful is only possible once every flag is resolved
-- [ ] 15–20 eval cases, runnable with one command
+- [x] Editor page: enter a brief, AI generates structured content (title, sections of sentences, safety information)
+- [x] Compliance check: every medical claim is matched against the approved-claims library; unapproved claims are flagged with a reason
+- [x] Approval UI: accept, edit or reject each flag; publishing to Contentful is only possible once every flag is resolved
+- [x] 15–20 eval cases, runnable with one command
 - [ ] GitHub Actions: type check, lint, unit tests and evals on every PR
 - [ ] Deployed to Vercel, with a README covering architecture and design decisions
 
@@ -353,9 +353,9 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 
 **Day 3 — Evals, CI, polish (~5–6 h)**
 
-- [ ] Eval cases and scoring script; run, then tune the prompt
+- [x] Eval cases and scoring script; run, then tune the prompt
 - [ ] GitHub Actions: types, tests, evals, PR comment
-- [ ] README: architecture diagram, design decisions, eval results, how AI was used in building it
+- [x] README: architecture diagram, design decisions, eval results, how AI was used in building it
 - [ ] Record a 2-minute demo video as a backup
 
 #### Day 3 acceptance criteria

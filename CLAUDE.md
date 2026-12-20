@@ -58,7 +58,7 @@ Available now:
 - `npm run build` — production build (also catches server/client boundary and caching errors)
 - `npm run start` — serve the production build
 - `npm run lint` — ESLint (`eslint` with `next/core-web-vitals` + `next/typescript`)
-- `npm run typecheck` — `tsc --noEmit`
+- `npm run typecheck` — `next typegen && tsc --noEmit`. The typegen step generates the route type helpers (`LayoutProps`, `PageProps`) into `.next/types`; without it a clean checkout (CI) fails with "Cannot find name 'LayoutProps'".
 - `npm test` — Vitest unit tests, run once (`vitest run`). Pure code only: no network, no env vars. `npm run test:watch` for watch mode, `npm run test:coverage` for a v8 coverage report of `lib/`. Config: `vitest.config.mts` (`.mts` because the package is CommonJS; `@/` alias to the repo root). Vitest 4, because Vitest 5 needs Node ≥ 22.12 and local Node is 20.
 - Browser checks with Basic auth: credentials in the URL (`http://user:pass@host/…`) break `fetch` (Server Actions fail with "Request cannot be constructed from a URL that includes credentials"). Load once with them, then navigate to the clean URL; the browser reuses the login.
 - Launch config `dev-editor-open` (`.claude/launch.json`) runs `npm run dev` with `EDITOR_BASIC_AUTH` blanked, for checking the editor in the browser pane without credentials.

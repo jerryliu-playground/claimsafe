@@ -140,7 +140,7 @@ Fill in `.env.local`: `ANTHROPIC_API_KEY`, the four `CONTENTFUL_*` values and, o
 | `npm run seed` | Create the content types and import `seed/` into Contentful. Safe to re-run |
 | `npm run dev` | Dev server at http://localhost:3000 (`/lumiprex`, `/editor`) |
 | `npm run build` / `npm run start` | Production build and server |
-| `npm run typecheck` | `tsc --noEmit` |
+| `npm run typecheck` | Generate Next's route types, then `tsc --noEmit` |
 | `npm run lint` | ESLint |
 | `npm test` | Vitest unit tests: pure code, no network, no env vars |
 | `npm run test:coverage` | Coverage report for `lib/` |

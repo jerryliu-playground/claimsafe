@@ -6,7 +6,9 @@ An AI content assistant for pharmaceutical brand websites. A writer fills in a b
 
 > Demo project. The drug (Lumiprex), the company (Northvale Pharma), all claims and all study references are fictional.
 
-Status: Day 1 of the build plan, scaffold and content. See [SPEC.md](SPEC.md) for scope and acceptance criteria and [NOTES.md](NOTES.md) for the development log.
+Live demo: https://claimsafe-alpha.vercel.app/lumiprex
+
+Status: Day 1 of the build plan (scaffold and content) is done. See [SPEC.md](SPEC.md) for scope and acceptance criteria and [NOTES.md](NOTES.md) for the development log.
 
 ## Stack
 

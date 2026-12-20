@@ -16,7 +16,7 @@ The MVP is one end-to-end flow: brief → AI draft → compliance check → huma
 
 ### MVP (must have)
 
-- [ ] Next.js brand page that reads a `brandPage` entry from Contentful and renders it
+- [x] Next.js brand page that reads a `brandPage` entry from Contentful and renders it
 - [ ] Editor page: enter a brief, AI generates structured content (title, sections of sentences, safety information)
 - [ ] Compliance check: every medical claim is matched against the approved-claims library; unapproved claims are flagged with a reason
 - [ ] Approval UI: accept, edit or reject each flag; publishing to Contentful is only possible once every flag is resolved
@@ -220,10 +220,10 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 
 **Day 1 — Skeleton and content (~5–6 h)**
 
-- [ ] Review this spec and `CLAUDE.md` with Claude Code; add acceptance criteria per feature if missing
-- [ ] Create the Next.js app (App Router, TypeScript, Tailwind), push to GitHub, connect Vercel
+- [x] Review this spec and `CLAUDE.md` with Claude Code; add acceptance criteria per feature if missing
+- [x] Create the Next.js app (App Router, TypeScript, Tailwind), push to GitHub, connect Vercel
 - [x] Create the Contentful space and three content types; import the seed brand and claims by script
-- [ ] Brand page reads from Contentful and renders
+- [x] Brand page reads from Contentful and renders
 
 #### Day 1 acceptance criteria
 

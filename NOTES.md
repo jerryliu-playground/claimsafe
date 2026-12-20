@@ -8,7 +8,7 @@ Update at the end of each day.
 
 | Day | Hours | Main outcome | Share of code AI wrote (rough) | Notable AI mistakes |
 | --- | --- | --- | --- | --- |
-| 1 | _(fill in)_ | Seed script + Contentful content model; `/lumiprex` renders from Contentful; Vercel deploy blocked on env vars | ~95% (docs, schemas, seed, delivery client, page); hand: Contentful/Vercel setup | Claimed nonexistent pending AGENTS.md changes; first seed error output printed request headers (token suffix); didn't warn that prerendering makes Vercel builds need Contentful env vars |
+| 1 | _(fill in)_ | Seed script + Contentful content model; `/lumiprex` renders from Contentful, live at claimsafe-alpha.vercel.app | ~95% (docs, schemas, seed, delivery client, page); hand: Contentful/Vercel setup | Claimed nonexistent pending AGENTS.md changes; first seed error output printed request headers (token suffix); didn't warn that prerendering makes Vercel builds need Contentful env vars |
 | 2 | | | | |
 | 3 | | | | |
 
@@ -74,5 +74,6 @@ Copy this block for each session.
 - Minor: `regexp` validation needed a `flags` field (caught by typecheck); a symlinked `node_modules` doesn't work with Turbopack (used `npm ci` instead).
 - Caught a seed-data issue: safety info would have shown "Important safety information" twice.
 **Prompts or techniques that worked well:** Writing acceptance criteria before code; reading the bundled Next 16 docs before using `use cache`; probing the CMA API directly (`access_grant`) to find the real cause of the 401.
-**Blockers / open questions:** `OrganizationAccessGrantRequired` cost time; the error code isn't documented by name. Vercel deployment protection puts the team URL behind a login; need the public production domain. Live deploy not yet verified.
-**Next:** Verify production `/lumiprex`; Day 2 (editor, generation, rules layer + Vitest, approval, publish).
+**Blockers / open questions:** `OrganizationAccessGrantRequired` cost time; the error code isn't documented by name. Vercel env vars were added after the only build ran, and the dashboard redeploy never started a build; a new push fixed it. Env vars are Production-only: tick Preview before PR previews (Day 3 CI). The team URL is behind Vercel login; the production domain is public.
+**Deployed:** https://claimsafe-alpha.vercel.app/lumiprex returns 200 to an anonymous visitor, every sentence of SPEC §6 Step 6 present, one h1, no token in the HTML, served from Vercel's cache.
+**Next:** Day 2 (editor, generation, rules layer + Vitest, approval, publish).

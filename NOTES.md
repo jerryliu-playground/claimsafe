@@ -9,7 +9,7 @@ Update at the end of each day.
 | Day | Hours | Main outcome | Share of code AI wrote (rough) | Notable AI mistakes |
 | --- | --- | --- | --- | --- |
 | 1 | _(fill in)_ | Seed script + Contentful content model; `/lumiprex` renders from Contentful, live at claimsafe-alpha.vercel.app | ~95% (docs, schemas, seed, delivery client, page); hand: Contentful/Vercel setup | Claimed nonexistent pending AGENTS.md changes; first seed error output printed request headers (token suffix); didn't warn that prerendering makes Vercel builds need Contentful env vars |
-| 2 | | | | |
+| 2 | _(fill in)_ | Editor: brief → streamed draft → rules + AI review → approval with notes → server-checked publish to Contentful; 160 unit tests; live behind Basic auth | ~95% (all code, tests, spec criteria); hand: `EDITOR_BASIC_AUTH` locally and on Vercel, decisions | Proposed Vitest 5 without checking the Node requirement; first `vitest.config.ts` failed to load (CJS package); browser test with credentials in the URL broke every `fetch` |
 | 3 | | | | |
 
 ## Eval results over time
@@ -60,6 +60,32 @@ Copy this block for each session.
 ## Sessions
 
 <!-- newest first -->
+
+### 2026-12-19 — Day 2: editor, generation, compliance, approval, publish
+
+**Time spent:** _(fill in)_
+**Goal:** Day 2 of SPEC §7: editor + brief form, structured streaming generation, rules layer + Vitest, AI review, approval UI, publish to Contentful.
+**What AI did:** (Claude Code, single session, no subagents; 9 commits on `day2/schemas-rules`, fast-forwarded to `main`)
+- Wrote Day 2 acceptance criteria into SPEC.md before any code; one step per commit, typecheck + tests after each.
+- Schemas (brief, draft with per-sentence `claimId` or explicit `null`, finding pass/warn/block, dismissal); Vitest with a golden test pinning the Step 3 sample to the JSON in SPEC.md.
+- Rules layer test-first: reproduces SPEC §6 Step 4 exactly; 100% line coverage, threshold enforced. Mutation-checked by breaking `rules.ts` four ways; one mutation survived, so a plural test was added.
+- Generation: `streamText` + `Output.object` in a route handler, `useObject` on the client; model ID and SDK API taken from the installed docs, not memory.
+- Editor at `/editor` with Basic auth in `proxy.ts` and again in every endpoint and Server Action; AI review that can only add warnings; approval workspace (approved wording, edit/retag, delete, insert safety info, keep-as-is with a required note tied to the exact text); diff.
+- Publish: pure guard that re-runs the full check on the server and ignores client findings; tests prove the Step 3 draft never reaches the writer. Content-addressed section entries, page links switched last. Seed script shares the mapping.
+- Browser walkthroughs on a production build behind throwaway credentials (generated per run, never committed), including one real publish; `npm run seed` afterwards reported everything unchanged, proving the editor writes exactly the seed brand page.
+**What I changed by hand:** Set `EDITOR_BASIC_AUTH` in `.env.local` and on Vercel; chose "keep the reviewer strict, dismiss its warnings with a note".
+**Where AI was wrong or needed correcting:**
+- Planned Vitest 5 without checking its Node requirement (≥ 22.12; local is 20). Fell back to Vitest 4.
+- `vitest.config.ts` failed to load because the package is CommonJS; renamed to `.mts`.
+- First approval-workspace draft nested components inside the parent, which would have reset typed notes on every render; caught in review before testing.
+- Loading the editor at `http://user:pass@host/…` made every `fetch` (and so every Server Action) fail; cost a debugging round. Documented in CLAUDE.md.
+- Pushed the branch before `main`, which started a preview build that failed for lack of Preview env vars; the red status briefly looked like a production failure.
+- Told you the credentials-in-URL trick would sign in to production from the browser pane; it didn't. The pane can't do Basic auth at all on the deployed site.
+- The AI reviewer flags the approved Step 5 copy (title, sometimes s2), and not the same way every run. SPEC said "everything passes"; changed to "a human dismisses each warning with a note".
+**Prompts or techniques that worked well:** Golden tests built from the SPEC walkthrough (Step 5 derived from Step 3 by applying the edits, so fixtures can't drift); dependency-injected publish guard so "nothing is written" is a unit test; mutation-checking tests that passed first time; `npm run seed` as an end-to-end assertion after a real publish.
+**Blockers / open questions:** Spelled-out numbers ("two million") slip past the number rule. Plain-English rewrites score near the 0.5 similarity threshold; tune with Day 3 evals. Generated copy is accurate but clinical (ignores "warm" tone). Old `section-lumiprex-1`/`-2` entries are unlinked leftovers in Contentful. Vercel env vars are still Production-only.
+**Deployed:** `f7f929e` on https://claimsafe-alpha.vercel.app: `/` and `/lumiprex` 200; `/editor` and `POST /api/generate` 401 with a Basic challenge (also with wrong credentials). Signed-in production walkthrough: run by hand (the app's browser pane can't sign in to Basic auth, and Claude in Chrome wasn't connected): passed (sample check, edits, re-check, dismissals, publish).
+**Next:** Day 3 (eval cases + runner, baseline numbers, prompt tuning, GitHub Actions, README).
 
 ### 2026-12-19 — Day 1: skeleton and content
 

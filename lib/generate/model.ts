@@ -1,5 +1,6 @@
 import "server-only";
 import { anthropic } from "@ai-sdk/anthropic";
+import type { LanguageModelUsage } from "ai";
 
 /** The one place the models are chosen. Reads ANTHROPIC_API_KEY. */
 export const GENERATION_MODEL_ID = "claude-sonnet-5-5";
@@ -12,6 +13,13 @@ export const REVIEW_MODEL_ID = "claude-sonnet-5-5";
 export const reviewModel = () => anthropic(REVIEW_MODEL_ID);
 
 export const isModelConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
+
+/** Token counts for one model call, for cost reporting (evals). */
+export type ModelUsage = { model: string; inputTokens: number; outputTokens: number };
+
+export function toModelUsage(model: string, usage: LanguageModelUsage | undefined): ModelUsage {
+  return { model, inputTokens: usage?.inputTokens ?? 0, outputTokens: usage?.outputTokens ?? 0 };
+}
 
 /**
  * A log-safe summary of a model error: name, HTTP status and message only.

@@ -14,6 +14,8 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.125",
+    "ai": "^7.1.15",
     "contentful-management": "^12.21.3",
     "next": "16.5.3",
     "react": "19.3.1",

@@ -25,12 +25,14 @@ All content is fictional (drug: Lumiprex, company: Northvale Pharma). Never use 
 app/
   lumiprex/            public brand page (server component, reads Contentful)
   editor/              internal editor: brief → draft → findings → approval → publish
+  api/generate/        route handler: brief in, streamed draft out (useObject)
 lib/
   schema/              zod schemas (claim, brand page, brief, draft, finding) — single source of truth; tests next to them (*.test.ts)
-  generate/            model calls (server-only)
+  generate/            model.ts (model ID, server-only), draft.ts (streamDraft, server-only), prompt.ts (pure, tested)
   compliance/
     rules.ts           deterministic checks (no network)
     review.ts          AI review layer
+    library.ts         claims library + banned terms + safety template, from seed/approved-claims.json
   contentful/          content model (content-model.ts), delivery + management clients
 seed/                  fictional claims, banned terms, brief, brand page, Step 3 sample draft; load.ts validates them
 scripts/               seed.ts (Contentful import)

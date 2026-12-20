@@ -1,0 +1,19 @@
+import "server-only";
+import { anthropic } from "@ai-sdk/anthropic";
+
+/** The one place the generation model is chosen. Reads ANTHROPIC_API_KEY. */
+export const GENERATION_MODEL_ID = "claude-sonnet-5-5";
+
+export const generationModel = () => anthropic(GENERATION_MODEL_ID);
+
+export const isModelConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
+
+/**
+ * A log-safe summary of a model error: name, HTTP status and message only.
+ * Never log the raw error, which can carry request bodies and headers.
+ */
+export function describeModelError(error: unknown): string {
+  if (!(error instanceof Error)) return "Unknown error";
+  const status = (error as { statusCode?: unknown }).statusCode;
+  return [error.name, typeof status === "number" ? `HTTP ${status}` : null, error.message].filter(Boolean).join(": ");
+}

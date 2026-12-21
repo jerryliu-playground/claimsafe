@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "eval": "node --conditions=react-server --import tsx evals/run.ts"
+    "eval": "node --conditions=react-server --import tsx evals/run.ts",
+    "quality": "tsx quality/run.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.125",
@@ -31,8 +32,11 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "^4.1.12",
+    "axe-core": "^4.14.1",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "lighthouse": "^12.8.2",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5",

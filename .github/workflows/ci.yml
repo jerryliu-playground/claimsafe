@@ -3,8 +3,8 @@
 #   evals:  npm run eval with ANTHROPIC_API_KEY. On main pushes it uploads the result as the
 #           baseline; on PRs it compares against the latest successful main run and keeps one
 #           PR comment up to date. Skipped (with a notice) when the secret is not available.
-# `npm run build` is left to Vercel's preview build: prerendering /lumiprex needs Contentful
-# secrets that CI does not hold.
+#   quality: npm run quality (production build, axe, Lighthouse) with the read-only Contentful
+#           Delivery secrets. Its own PR comment; skipped the same way without them.
 name: CI
 
 on:
@@ -106,17 +106,7 @@ jobs:
         if: env.HAS_KEY == 'true' && github.event_name == 'pull_request' && hashFiles('evals/results/latest.md') != ''
         env:
           PR: ${{ github.event.pull_request.number }}
-        run: |
-          marker='<!-- claimsafe-evals -->'
-          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
-            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
-          if [ -n "$id" ]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@evals/results/latest.md > /dev/null
-            echo "Updated eval comment $id"
-          else
-            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@evals/results/latest.md > /dev/null
-            echo "Posted eval comment"
-          fi
+        run: bash scripts/pr-comment.sh '<!-- claimsafe-evals -->' evals/results/latest.md
 
       - name: Fail on the eval result
         if: env.HAS_KEY == 'true' && steps.eval.outputs.code != '0'
@@ -125,5 +115,61 @@ jobs:
             1) echo "::error title=Evals::A threshold was missed (see the PR comment or job summary)." ;;
             2) echo "::error title=Evals::Infrastructure error (API or missing key): not a regression, but no result." ;;
             *) echo "::error title=Evals::npm run eval exited ${{ steps.eval.outputs.code }}." ;;
+          esac
+          exit 1
+
+  quality:
+    name: Accessibility and performance
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write # the quality comment
+    env:
+      HAS_CONTENTFUL: ${{ secrets.CONTENTFUL_SPACE_ID != '' && secrets.CONTENTFUL_DELIVERY_TOKEN != '' }}
+    steps:
+      - name: Skip without the Contentful secrets
+        if: env.HAS_CONTENTFUL != 'true'
+        run: echo "::notice title=Quality checks skipped::CONTENTFUL_SPACE_ID or CONTENTFUL_DELIVERY_TOKEN is not available (a PR from a fork, or the secrets are not set)."
+
+      - uses: actions/checkout@v7
+        if: env.HAS_CONTENTFUL == 'true'
+      - uses: actions/setup-node@v7
+        if: env.HAS_CONTENTFUL == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: env.HAS_CONTENTFUL == 'true'
+        run: npm ci
+
+      - name: Run axe and Lighthouse
+        id: quality
+        if: env.HAS_CONTENTFUL == 'true'
+        env:
+          CONTENTFUL_SPACE_ID: ${{ secrets.CONTENTFUL_SPACE_ID }}
+          CONTENTFUL_DELIVERY_TOKEN: ${{ secrets.CONTENTFUL_DELIVERY_TOKEN }}
+        run: |
+          set +e
+          npm run quality
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Job summary
+        if: env.HAS_CONTENTFUL == 'true' && hashFiles('quality/results/latest.md') != ''
+        run: cat quality/results/latest.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on the PR
+        if: env.HAS_CONTENTFUL == 'true' && github.event_name == 'pull_request' && hashFiles('quality/results/latest.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: bash scripts/pr-comment.sh '<!-- claimsafe-quality -->' quality/results/latest.md
+
+      - name: Fail on the quality result
+        if: env.HAS_CONTENTFUL == 'true' && steps.quality.outputs.code != '0'
+        run: |
+          case "${{ steps.quality.outputs.code }}" in
+            1) echo "::error title=Quality::An accessibility gate was missed (see the PR comment or job summary)." ;;
+            *) echo "::error title=Quality::Infrastructure error (build, server or Chrome): no result." ;;
           esac
           exit 1

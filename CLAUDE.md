@@ -41,8 +41,9 @@ lib/
     library.ts         claims library + banned terms + safety template, from seed/approved-claims.json
   contentful/          content-model.ts; delivery.ts (reads); page-entries.ts (draft → brand page → entries, pure); management.ts (plain client + upsert, shared with seed; no server-only so tsx can run it); publish.ts (server-only publisher)
 seed/                  fictional claims, banned terms, brief, brand page, Step 3 sample draft; load.ts validates them
-scripts/               seed.ts (Contentful import)
-.github/workflows/     ci.yml: checks (typecheck, lint, test) + evals (npm run eval, main baseline artifact, PR comment)
+scripts/               seed.ts (Contentful import); pr-comment.sh (one updatable PR comment per marker, used by ci.yml)
+.github/workflows/     ci.yml: checks (typecheck, lint, test) + evals (npm run eval, main baseline artifact, PR comment) + quality (npm run quality, PR comment)
+quality/               targets.ts (pages, viewports, WCAG tags); score.ts (gates, medians) + report (pure, tested); run.ts (npm run quality)
 evals/                 cases.json + schema.ts; code-checks, score, thresholds, report (pure, tested); judge-core (pure) + judge (Haiku, server-only); run.ts (npm run eval)
 ```
 
@@ -63,7 +64,8 @@ Available now:
 - Browser checks with Basic auth: credentials in the URL (`http://user:pass@host/…`) break `fetch` (Server Actions fail with "Request cannot be constructed from a URL that includes credentials"). Load once with them, then navigate to the clean URL; the browser reuses the login.
 - Launch config `dev-editor-open` (`.claude/launch.json`) runs `npm run dev` with `EDITOR_BASIC_AUTH` blanked, for checking the editor in the browser pane without credentials.
 - `npm run seed` — create/update the content types and import `seed/` into Contentful (Management API; reads `.env.local`). Safe to re-run: stable IDs, unchanged items skipped. The management token must be granted access to the space's organization, or every call fails with `OrganizationAccessGrantRequired`.
-- CI: `.github/workflows/ci.yml` on Node 22 (`.nvmrc`). PRs to `main` run `checks`, then `evals` with the `ANTHROPIC_API_KEY` repository secret (skipped with a notice without it, e.g. fork PRs) and one PR comment comparing against the latest successful `main` run's `eval-results` artifact. `npm run build` is not in CI: Vercel's preview build covers it (it needs Contentful secrets). Local Node is 20; prefer Node 22 to match CI.
+- CI: `.github/workflows/ci.yml` on Node 22 (`.nvmrc`). PRs to `main` run `checks`, then `evals` with the `ANTHROPIC_API_KEY` repository secret (skipped with a notice without it, e.g. fork PRs) and one PR comment comparing against the latest successful `main` run's `eval-results` artifact. The `quality` job also runs after `checks`, with the read-only `CONTENTFUL_SPACE_ID` and `CONTENTFUL_DELIVERY_TOKEN` secrets (skipped with a notice without them); it includes a production build. Local Node is 20; prefer Node 22 to match CI.
+- `npm run quality` — build, start the production server on a free port, run axe (16 scans, WCAG A/AA) and Lighthouse (3 runs per public page, ~45 s in all) and write `quality/results/latest.{json,md}` (gitignored). Gates: 0 axe violations, Lighthouse accessibility ≥ 95; performance is reported only. Same exit codes as the evals. Uses the installed Google Chrome, blanks the model and management keys, and costs nothing. Lighthouse 12, because 13 needs Node ≥ 22.19 and local Node is 20.
 - `npm run eval` — run the 20 cases in `evals/cases.json` through `generateDraft` + `checkDraft` and score them (calls the model: ~35 calls, costs credits). Prints per-case results and block rate / false-block rate / schema pass rate against `evals/thresholds.ts`; writes `evals/results/latest.{json,md}` (gitignored). `-- --case <id>` runs one case (partial, writes nothing); `-- --main <file>` compares against a main result in `latest.md`. Exit 0 thresholds met, 1 missed, 2 infrastructure error. Loads `.env.local` itself (`process.loadEnvFile`) and runs with `--conditions=react-server` so server-only modules load.
 
 ## Conventions

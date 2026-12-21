@@ -11,6 +11,7 @@ Update at the end of each day.
 | 1 | _(fill in)_ | Seed script + Contentful content model; `/lumiprex` renders from Contentful, live at claimsafe-alpha.vercel.app | ~95% (docs, schemas, seed, delivery client, page); hand: Contentful/Vercel setup | Claimed nonexistent pending AGENTS.md changes; first seed error output printed request headers (token suffix); didn't warn that prerendering makes Vercel builds need Contentful env vars |
 | 2 | _(fill in)_ | Editor: brief → streamed draft → rules + AI review → approval with notes → server-checked publish to Contentful; 160 unit tests; live behind Basic auth | ~95% (all code, tests, spec criteria); hand: `EDITOR_BASIC_AUTH` locally and on Vercel, decisions | Proposed Vitest 5 without checking the Node requirement; first `vitest.config.ts` failed to load (CJS package); browser test with credentials in the URL broke every `fetch` |
 | 3 | _(fill in)_ | 20 eval cases + `npm run eval` (code-first scoring, Haiku judge reported only); baseline 6/7, 1/5, 6/6 → after three tuning steps 7/7, 0/5, 6/6, tone 0.25 → 0.50; GitHub Actions (checks, evals, PR comment vs main); README; merged and live | ~95% (cases, scoring, runner, rules and prompt tuning, CI, README); hand: decisions, GitHub secret, Vercel verification code | Counted the digits in a study ID as a number; defined "generated drafts with blocks" so it would always read 100%; CI baseline lookup would have failed on the first PR; a README draft cited numbers NOTES didn't record; typecheck only passed locally because of a leftover `.next` |
+| 4 | _(fill in)_ | `npm run quality`: axe (16 scans) and Lighthouse, with a CI job and PR comment | ~100% (spec criteria, runner, tests, CI); hand: choice of item, GitHub secrets | First version returned "gate missed" when the build failed |
 
 ## Eval results over time
 
@@ -44,6 +45,9 @@ Short records of choices and why (lightweight ADRs).
 | 2026-12-20 | CI on Node 22 (`.nvmrc`); Vercel's Node setting should match | Node 20 (local) reached end of life in April 2026; 22 is the oldest supported LTS and runs Vitest 4 | Node 20 (match local); Node 24 (newest LTS) |
 | 2026-12-20 | PR eval comparison via the `eval-results` artifact of the latest successful `main` push run, fetched with `gh` | No extra eval run per PR (cost), no third-party action, no results committed to the repo | Run evals on main and the PR in one job; commit a baseline file |
 | 2026-12-20 | Plain-language equivalents as a short constant in `rules.ts`, not a lower threshold | The rewrite failed on a tokenizer bug ("it's" → "s") and on plain synonyms, not because 0.5 is wrong; each entry means the same as its clinical term, so nothing stronger passes; guard tests keep overstated rewrites blocked | Lower the threshold; embeddings; an MLR-owned list in `seed/approved-claims.json` (better for a real client) |
+| 2026-12-20 | Quality job builds and tests on localhost, with read-only Contentful secrets | Vercel previews redirect to a login; localhost needs no bypass secret and no waiting for a deployment | Vercel protection bypass token against the preview URL |
+| 2026-12-20 | Gate on 0 axe violations and Lighthouse accessibility ≥ 95; performance reported only | Accessibility results are repeatable; lab performance on shared CI machines is not | Performance budgets as a gate |
+| 2026-12-20 | `axe-core` + `playwright-core` with the installed Chrome; Lighthouse 12; no `@lhci/cli` | No browser download; Lighthouse 13 and `@axe-core/playwright` need Node ≥ 22 (local is 20); a small tested report matches the evals comment | `@playwright/test`, Lighthouse CI server |
 
 ---
 
@@ -69,6 +73,22 @@ Copy this block for each session.
 ## Sessions
 
 <!-- newest first -->
+
+### 2026-12-20 — Day 4: Lighthouse and axe
+
+**Time spent:** _(fill in)_
+**Goal:** First stretch item (SPEC §7 Day 4 item 1): accessibility and performance results on every PR.
+**What AI did:** (Claude Code, single session, no subagents; branch `day4/quality-checks`)
+- Checked that previews are behind Vercel's login before proposing a design; wrote the acceptance criteria first.
+- `npm run quality`: production build, 16 axe scans (4 page states, 2 widths, 2 color schemes), Lighthouse 3 times per public page. The server under test has no model or management key and a throwaway editor login.
+- Pure scoring and report with unit tests; a `quality` CI job; the PR comment script is now shared with the evals job.
+- First result: 0 violations, Lighthouse accessibility 100 and performance 98 on both pages (local machine). axe could not decide the contrast of the editor's 13 level-badge icons; they still need a human look.
+**What I changed by hand:** Chose Lighthouse and axe as the first stretch item.
+**Where AI was wrong or needed correcting:**
+- The npm script chained `next build && …`, so a failed build would have exited 1, "gate missed", instead of 2. Caught when re-reading the exit code criteria; the runner now does the build, and a clean checkout without secrets exits 2.
+**Prompts or techniques that worked well:** Not trusting a first clean run: a temporary low-contrast text on the brand page made both axe and Lighthouse fail (exit 1), so the gates do work. Testing on a clean checkout with only the two CI secrets, the lesson from Day 3.
+**Blockers / open questions:** The CI job is skipped until `CONTENTFUL_SPACE_ID` and `CONTENTFUL_DELIVERY_TOKEN` are added as Actions secrets, so it has not run on GitHub yet. `npm audit` reports advisories in Lighthouse's dev-only dependencies; none in production dependencies.
+**Next:** Add the secrets and check the PR comment; then the audit log (decide where it is stored).
 
 ### 2026-12-20 — Day 3: evals, tuning, CI, README
 

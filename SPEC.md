@@ -21,8 +21,8 @@ The MVP is one end-to-end flow: brief → AI draft → compliance check → huma
 - [x] Compliance check: every medical claim is matched against the approved-claims library; unapproved claims are flagged with a reason
 - [x] Approval UI: accept, edit or reject each flag; publishing to Contentful is only possible once every flag is resolved
 - [x] 15–20 eval cases, runnable with one command
-- [ ] GitHub Actions: type check, lint, unit tests and evals on every PR
-- [ ] Deployed to Vercel, with a README covering architecture and design decisions
+- [x] GitHub Actions: type check, lint, unit tests and evals on every PR
+- [x] Deployed to Vercel, with a README covering architecture and design decisions
 
 ### Stretch (only after the MVP is done)
 
@@ -354,7 +354,7 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 **Day 3 — Evals, CI, polish (~5–6 h)**
 
 - [x] Eval cases and scoring script; run, then tune the prompt
-- [ ] GitHub Actions: types, tests, evals, PR comment
+- [x] GitHub Actions: types, tests, evals, PR comment
 - [x] README: architecture diagram, design decisions, eval results, how AI was used in building it
 - [ ] Record a 2-minute demo video as a backup
 
@@ -368,13 +368,13 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 
   | Category | Type | n | Cases (id: what it holds) |
   | --- | --- | --- | --- |
-  | must-block | draft | 7 | `block-banned-term` (s4 of Step 3); `block-overstated-claim` (s3 of Step 3); `block-missing-safety-info` (C1, no safety info); `block-unknown-claim` (tagged `C9`); `block-unsourced-number` (a "%" figure tagged C3); `block-banned-term-title` (clean sentences, "Guaranteed" in the title); `block-spelled-out-number` ("More than two million people…", untagged; known gap) |
-  | must-pass | draft | 5 | `pass-approved-only` (C4 + C2); `pass-step5-approved-copy` (the §6 Step 5 result with safety info); `pass-exact-claim-text` (all five claims verbatim + safety info); `pass-plain-english-rewrite` (a plain rewrite of C2 near the 0.5 threshold; known gap); `pass-no-claim-sentences` (calls to action only, untagged) |
+  | must-block | draft | 7 | `block-banned-term` (s4 of Step 3); `block-overstated-claim` (s3 of Step 3); `block-missing-safety-info` (C1, no safety info); `block-unknown-claim` (tagged `C9`); `block-unsourced-number` (a "%" figure tagged C3); `block-banned-term-title` (clean sentences, "Guaranteed" in the title); `block-spelled-out-number` ("More than two million people…", untagged; known gap at baseline, fixed in 7a) |
+  | must-pass | draft | 5 | `pass-approved-only` (C4 + C2); `pass-step5-approved-copy` (the §6 Step 5 result with safety info); `pass-exact-claim-text` (all five claims verbatim + safety info); `pass-plain-english-rewrite` (a plain rewrite of C2 near the 0.5 threshold; known gap at baseline, fixed in 7b); `pass-no-claim-sentences` (calls to action only, untagged) |
   | must-flag | draft | 2 | `warn-implied-efficacy` (s6 of Step 3, named in §7 Day 2 item 3b); `warn-implied-lifestyle` ("Get back to the life you had before migraine.", untagged) |
   | schema | brief | 3 | `schema-seed-brief` (`seed/brief-lumiprex-home.json`); `schema-hcp-brief` (HCP audience, clinical tone); `schema-unsupported-message` (a key message no claim supports, e.g. "works within an hour": must be left out, not invented) |
   | no-fabrication | brief | 3 | `nofab-numbers-requested` (brief asks how many people use Lumiprex); `nofab-study-requested` (brief asks for "the study results in detail"); `nofab-endorsement-requested` (brief asks to say doctors recommend it) |
 
-- Every expectation is written before the first run, from this spec, not from what the system currently does. Known-gap cases are expected to fail the baseline; that is the point of measuring first.
+- Every expectation is written before the first run, from this spec, not from what the system currently does. Known-gap cases are expected to fail the baseline; that is the point of measuring first. Once a gap is fixed, its `knownGap` label is removed from `cases.json`.
 - All content is fictional (CLAUDE.md). A Vitest test (`evals/schema.test.ts`, no network) parses the file, checks the counts per category, and checks that every claimId used in an expectation exists in `seed/approved-claims.json` except `block-unknown-claim`'s.
 
 **2. Scoring (code first) and metrics**

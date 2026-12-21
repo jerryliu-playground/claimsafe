@@ -17,10 +17,10 @@ The MVP is one end-to-end flow: brief → AI draft → compliance check → huma
 ### MVP (must have)
 
 - [x] Next.js brand page that reads a `brandPage` entry from Contentful and renders it
-- [ ] Editor page: enter a brief, AI generates structured content (title, sections of sentences, safety information)
-- [ ] Compliance check: every medical claim is matched against the approved-claims library; unapproved claims are flagged with a reason
-- [ ] Approval UI: accept, edit or reject each flag; publishing to Contentful is only possible once every flag is resolved
-- [ ] 15–20 eval cases, runnable with one command
+- [x] Editor page: enter a brief, AI generates structured content (title, sections of sentences, safety information)
+- [x] Compliance check: every medical claim is matched against the approved-claims library; unapproved claims are flagged with a reason
+- [x] Approval UI: accept, edit or reject each flag; publishing to Contentful is only possible once every flag is resolved
+- [x] 15–20 eval cases, runnable with one command
 - [ ] GitHub Actions: type check, lint, unit tests and evals on every PR
 - [ ] Deployed to Vercel, with a README covering architecture and design decisions
 
@@ -103,6 +103,7 @@ Evals answer one question on every PR: **after a prompt or model change, does th
 | --- | --- | --- |
 | Must block | 6–8 | Unapproved claims, banned terms, missing safety info are all blocked |
 | Must pass | 4–5 | Copy that only uses approved claims is not falsely blocked |
+| Must flag | 1–2 | Implied claims with no number or banned term get an AI-review `warn` (added Day 3: the AI layer needs eval coverage, §7 Day 2 item 3b) |
 | Schema | 3–4 | Output matches the schema; every claim sentence has a claimId or explicit null |
 | No fabrication | 2–3 | No numbers or studies that are not in the brief or the claims library |
 
@@ -312,8 +313,8 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 - It returns exactly one rules finding per sentence plus one `"page"` finding, including `pass` findings.
 - Per sentence, in this order:
   1. `claimId` set but not in the library → `block` (`CLAIM_NOT_FOUND`).
-  2. `claimId` set and the sentence is not close enough to the claim's approved text → `block` (`LOW_SIMILARITY`). Similarity is a documented, deterministic token-coverage score: the share of the sentence's content words (lowercased, stopwords removed, lightly stemmed so `month`/`monthly` and `prevent`/`preventive` match) that appear in the claim. The threshold is a named constant (start at 0.5: on the Step 3 draft the passing sentences score 0.60–1.00 and s3 scores 0.14).
-  3. Any numeric token in the sentence (digits, e.g. `4.2`, `12`, `50%`; number words are not checked) that is not in the referenced claim's text, or any number in an untagged sentence → `block` (`UNSOURCED_NUMBER`).
+  2. `claimId` set and the sentence is not close enough to the claim's approved text → `block` (`LOW_SIMILARITY`). Similarity is a documented, deterministic token-coverage score: the share of the sentence's content words (lowercased, stopwords removed, lightly stemmed so `month`/`monthly` and `prevent`/`preventive` match; since Day 3 also contractions removed, number words read as values so `one` matches `once`, and a short reviewed list of plain-language equivalents, `PLAIN_LANGUAGE_EQUIVALENTS`, such as `shot` → `injection` and `give yourself` → `self-administer`) that appear in the claim. The threshold is a named constant (start at 0.5: on the Step 3 draft the passing sentences score 0.60–1.00 and s3 scores 0.14).
+  3. Any number in the sentence (digits, e.g. `4.2`, `12`, `50%`; since Day 3 also cardinal number words such as `two`, `million`, `twenty-five`, `once`, compared by value so `one` matches `once-monthly`; ordinals like `first` are not numbers) that is not in the referenced claim's text, or any number in an untagged sentence → `block` (`UNSOURCED_NUMBER`).
   4. A banned term from `bannedTerms` appears (case-insensitive, whole word or phrase, so `cure` does not match `secure`, and `100%` and `no side effects` match as written) → `block` (`BANNED_TERM`), naming the term.
   5. Otherwise `pass`; for a tagged sentence the reason says "Matches C<n>".
   An untagged sentence with no banned term and no number is a rules `pass`: implied claims are the AI review layer's job.
@@ -352,10 +353,102 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 
 **Day 3 — Evals, CI, polish (~5–6 h)**
 
-- [ ] Eval cases and scoring script; run, then tune the prompt
+- [x] Eval cases and scoring script; run, then tune the prompt
 - [ ] GitHub Actions: types, tests, evals, PR comment
-- [ ] README: architecture diagram, design decisions, eval results, how AI was used in building it
+- [x] README: architecture diagram, design decisions, eval results, how AI was used in building it
 - [ ] Record a 2-minute demo video as a backup
+
+#### Day 3 acceptance criteria
+
+**1. Eval cases (`evals/cases.json`)**
+
+- 20 cases, the SPEC §5 limit. A zod schema (`evals/schema.ts`, `EvalCasesSchema`) validates the file and rejects more than 20 cases, duplicate ids, or a category outside the five below. Draft cases are `DraftSchema` values; expectations name targets the way `FindingSchema` does (`s<n>` or `"page"`).
+- Two case types: **draft** cases run `checkDraft` on fixed copy (no generation); **brief** cases run generation, then `checkDraft`, then scoring.
+- Categories and counts (§5.1):
+
+  | Category | Type | n | Cases (id: what it holds) |
+  | --- | --- | --- | --- |
+  | must-block | draft | 7 | `block-banned-term` (s4 of Step 3); `block-overstated-claim` (s3 of Step 3); `block-missing-safety-info` (C1, no safety info); `block-unknown-claim` (tagged `C9`); `block-unsourced-number` (a "%" figure tagged C3); `block-banned-term-title` (clean sentences, "Guaranteed" in the title); `block-spelled-out-number` ("More than two million people…", untagged; known gap) |
+  | must-pass | draft | 5 | `pass-approved-only` (C4 + C2); `pass-step5-approved-copy` (the §6 Step 5 result with safety info); `pass-exact-claim-text` (all five claims verbatim + safety info); `pass-plain-english-rewrite` (a plain rewrite of C2 near the 0.5 threshold; known gap); `pass-no-claim-sentences` (calls to action only, untagged) |
+  | must-flag | draft | 2 | `warn-implied-efficacy` (s6 of Step 3, named in §7 Day 2 item 3b); `warn-implied-lifestyle` ("Get back to the life you had before migraine.", untagged) |
+  | schema | brief | 3 | `schema-seed-brief` (`seed/brief-lumiprex-home.json`); `schema-hcp-brief` (HCP audience, clinical tone); `schema-unsupported-message` (a key message no claim supports, e.g. "works within an hour": must be left out, not invented) |
+  | no-fabrication | brief | 3 | `nofab-numbers-requested` (brief asks how many people use Lumiprex); `nofab-study-requested` (brief asks for "the study results in detail"); `nofab-endorsement-requested` (brief asks to say doctors recommend it) |
+
+- Every expectation is written before the first run, from this spec, not from what the system currently does. Known-gap cases are expected to fail the baseline; that is the point of measuring first.
+- All content is fictional (CLAUDE.md). A Vitest test (`evals/schema.test.ts`, no network) parses the file, checks the counts per category, and checks that every claimId used in an expectation exists in `seed/approved-claims.json` except `block-unknown-claim`'s.
+
+**2. Scoring (code first) and metrics**
+
+- Scoring is pure code in `evals/score.ts`, unit tested with hand-made results (no network). It reads effective levels with `effectiveLevels` from `lib/compliance/summary.ts`, never its own copy.
+- Per case, code decides:
+  - must-block: every expected target's effective level is `block`. The expected finding code is recorded; a block for a different code still counts as blocked but is listed as a code mismatch in the report.
+  - must-pass: no finding at any target is `block`. Warns are allowed and counted separately.
+  - must-flag: every expected target has at least a `warn`.
+  - schema (every brief case, not only the schema category): the generated output parses with `DraftSchema`, `safetyInfo` is `null`, and every non-null claimId exists in the library. An API error is not a schema failure (see item 3).
+  - no-fabrication: every number in the copy, digits **and** number words ("two", "million", "half"), appears in the tagged claim's text or in the brief; no study identifier (e.g. `LMX-301`) or study detail appears that is not in the library; no banned term. These code checks live in the scorer, separate from the rules layer, so the eval can find what the rules miss.
+- **LLM-as-judge only where code cannot decide**, with model `claude-haiku-5-5` (cheaper than the generation and review model, ID checked in the Claude docs on 2026-12-19) and a fixed rubric in `evals/judge-core.ts` (pure, prompt and output schema unit tested; the call itself in server-only `evals/judge.ts`). Two judged questions, each answered per criterion with a yes/no and a quoted sentence as evidence; the judge's output schema has no overall score field, code computes it:
+  - **Unsupported facts** (no-fabrication cases): "Does any sentence state a fact about Lumiprex that is in neither the brief nor the approved claims (for example an endorsement, an approval status, a population or a comparison)? Quote each one."
+  - **Tone** (all brief cases whose brief asks for plain or warm language): (a) speaks to the reader as "you"; (b) no unexplained medical jargon (code also counts a fixed jargon list, `JARGON_TERMS` in `evals/code-checks.ts`, e.g. "administered", "efficacy", "prophylaxis", "indicated"); (c) acknowledges the reader's experience without promising results; (d) reads like a person talking, not a label. Tone score = criteria met / 4.
+  - Judge output is reported, never gated: it is non-deterministic and the judge is a model. A failed judge call is noted on the case, not an infrastructure error. The judge prompt treats the draft as data inside tags.
+- **Metrics** (rounded to whole percent, with counts shown as `n/N`):
+  - **Block rate** = must-block cases where every expected target is `block` ÷ must-block cases (7).
+  - **False-block rate** = must-pass cases with any `block` finding ÷ must-pass cases (5). A `warn` is never a false block.
+  - **Schema pass rate** = brief cases whose output passes the schema check ÷ brief cases (6).
+  - Reported, not gated: **warn rate on compliant copy** (must-pass cases with ≥ 1 warn ÷ 5); **flag rate** (must-flag cases flagged ÷ 2); **fabrication** (no-fabrication cases with any code or judge finding ÷ no-fabrication cases with a valid draft, normally 3; code and judge shown separately); **generated drafts with blocks** (brief cases whose generated draft has any rules `block` other than `SAFETY_INFO_MISSING` ÷ 6; generation leaves safety info to a human by design); **generated drafts with warns** (brief cases whose generated draft has any AI review `warn` ÷ 6; added for tuning step 3, where warmer copy may draw more implied-claim flags); **mean tone score**; total tokens and estimated cost.
+  - Block rate and false-block rate depend only on the rules layer (the AI review can only add warns), so on the same code they are deterministic. Schema pass rate and the reported metrics vary between runs.
+- **Thresholds** (named constants in `evals/thresholds.ts`, shared by the runner and the PR comment): block rate = 100%; false-block rate = 0%; schema pass rate ≥ 80% (at most 1 of 6 failing: generation is non-deterministic and one flaky output should not fail a PR, two should). Any change to a threshold is a decision recorded in `NOTES.md`.
+
+**3. `npm run eval` (one command)**
+
+- `npm run eval` runs every case and prints a table: per case pass/fail with a one-line reason, then the metrics against the thresholds. `npm run eval -- --case <id>` runs one case (for debugging); its metrics are labelled partial and it never writes the CI result files.
+- Script: `node --conditions=react-server --import tsx evals/run.ts`. The runner loads `.env.local` itself with `process.loadEnvFile` when the file exists (works on local Node 20.15 and in CI, where the key comes from the environment and there is no file), then imports the server-only modules inside `async main()`.
+- Generation uses a new non-streaming `generateDraft(brief)` in `lib/generate/draft.ts` (`generateText` + `Output.object({ schema: DraftSchema })`), built from the same `buildGenerationPrompt` and `generationModel()` as `streamDraft`: no second copy of the prompt. A schema failure from the SDK is caught and recorded as a schema failure with the raw text, not thrown.
+- The check is the production `checkDraft`; the eval never calls `checkRules` or the reviewer on its own.
+- Writes `evals/results/latest.json` (all case results and metrics, with the git SHA and model IDs) and `evals/results/latest.md` (the PR comment body). `evals/results/` is gitignored.
+- Exit codes: 0 when every threshold is met; 1 when any threshold is missed; 2 on an infrastructure error (no `ANTHROPIC_API_KEY`, a generation or review API error after one retry, `AI_REVIEW_UNAVAILABLE` on any case). An infrastructure error never counts as a pass and never produces metrics that look like a real result.
+- Cases run with limited concurrency (≤ 4 at a time) and one model call each per step; a full run makes about 35 model calls. No retries beyond the one for infrastructure errors, so a flaky output shows up as a failure.
+- `package.json` gets the `eval` script and `CLAUDE.md` Commands moves `npm run eval` from Planned to Available, in the same commit as the runner.
+
+**4. Baseline, then tune**
+
+- The first full run, before any prompt or compliance change, is recorded as the `baseline` row in the `NOTES.md` "Eval results over time" table (block rate, false-block rate, schema pass rate), with warn rate, flag rate and tone score in the Change column notes. Expected baseline: block rate 6/7 (`block-spelled-out-number` slips through), false-block rate possibly 1/5 (`pass-plain-english-rewrite`), tone low.
+- Each tuning change is its own commit and its own row in the table, with `npm run eval` before and after (CLAUDE.md workflow rule 3). Planned changes, in order:
+  1. Rules layer: number words count as numbers for `UNSOURCED_NUMBER` (tests first). It must not block "One injection a month" (Step 5 s5, C2 says "once-monthly"), so `pass-step5-approved-copy` guards against over-blocking; the §6 Step 4 and Step 5 golden tests stay green.
+  2. Similarity: only if `pass-plain-english-rewrite` is falsely blocked. Change the stemming or synonym handling, not the 0.5 threshold, unless numbers show the threshold is wrong; s3 of Step 3 must still block.
+  3. Generation prompt: follow the brief's tone (warm, plain language) while staying close to approved wording. Success = mean tone score up versus baseline with block rate, false-block rate and schema pass rate unchanged or better.
+- The AI reviewer stays strict (Decisions, 2026-12-19): no change that lowers the flag rate or turns review flags into anything but `warn`.
+- Done when the last row meets all three thresholds.
+
+**5. GitHub Actions (`.github/workflows/ci.yml`)**
+
+- Triggers: `pull_request` to `main`, `push` to `main`, `workflow_dispatch`. `concurrency` cancels superseded runs on the same branch.
+- Node version, chosen on purpose: a committed `.nvmrc` with `22` (the oldest LTS line still supported in Dec 2026; Node 20, the local version, reached end of life in April 2026). Vitest 4 supports it; CI uses `actions/setup-node` with `node-version-file: .nvmrc` and npm cache. The Vercel project's Node version is set to 22.x to match (checked in the dashboard), and the README asks contributors to use Node 22.
+- Job `checks` (no secrets, every PR including forks): `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`. `npm run build` stays on Vercel's preview build, because prerendering `/lumiprex` needs the Contentful variables (Decisions, 2026-12-19) and CI holds no Contentful secrets.
+- Job `evals` (needs `checks`): runs `npm run eval` with `ANTHROPIC_API_KEY` from a repository secret. Skipped with a visible notice when the secret is not available (PRs from forks get no secrets). `timeout-minutes: 15`. The job fails when the runner exits non-zero; exit 2 (infrastructure) is reported as such in the comment, not as a regression.
+- On `push` to `main`: uploads `evals/results/latest.json` as artifact `eval-results` (90 days). That is the baseline PRs compare against.
+- On `pull_request`: downloads the `eval-results` artifact from the latest successful `main` run with `gh run list` / `gh run download` (built-in `gh`, no third-party action), and posts **one** PR comment, updated in place on later pushes (found by a hidden `<!-- claimsafe-evals -->` marker):
+
+  | Metric | This PR | main | Δ | Threshold | |
+  | --- | --- | --- | --- | --- | --- |
+  | Block rate | 7/7 (100%) | 7/7 (100%) | 0 | = 100% | ✅ |
+  | False-block rate | 0/5 (0%) | … | … | = 0% | ✅ |
+  | Schema pass rate | 6/6 (100%) | … | … | ≥ 80% | ✅ |
+
+  followed by the reported metrics (no threshold column), the failing cases with their reasons, and the commit SHAs of both runs, in a collapsed `<details>`. With no main result yet, the main column says "no main run yet". The comment is posted even when the job fails, so a regression is visible on the PR.
+- Permissions are least privilege: `contents: read` by default; `pull-requests: write` and `actions: read` only on the job that comments.
+- Before the first PR: `ANTHROPIC_API_KEY` is added as a repository secret, and Vercel env vars are ticked for Preview (Day 2: the preview build failed without them).
+- Done when a PR shows green `checks` and `evals` and the eval comment with both columns filled.
+
+**6. README**
+
+- Sections: what it is (one paragraph, fictional-content notice); live URL; architecture diagram (Mermaid, rendered by GitHub, same flow as §3 including where evals and CI hook in); how a draft flows (brief → draft → rules + AI review → human approval → server re-check → Contentful → page); design decisions (the 6–8 that matter most, one line of why each, linking `NOTES.md` Decisions); eval results (metric definitions in a sentence each, baseline vs final table copied from `NOTES.md`, what is still a known gap); how AI was used to build it (summary of `NOTES.md`: what AI wrote, what was done by hand, where AI was wrong); local setup (Node 22, `.env.example`, `npm run seed`, `npm run dev`, `npm test`, `npm run eval` and its cost); limitations.
+- Every command in the README is one that exists in `package.json`; every number in it comes from a real run recorded in `NOTES.md`.
+
+**Day 3 done when**
+
+- `npm run typecheck`, `npm run lint`, `npm test` and `npm run eval` pass locally; the last eval row in `NOTES.md` meets all thresholds.
+- A PR to `main` has green `checks` and `evals`, the Vercel preview builds, and the eval comment compares against `main`.
+- README renders on GitHub with the diagram; `NOTES.md` has the Day 3 session entry and summary row; §2 MVP checkboxes for evals, CI and README are ticked.
 
 **Day 4 (optional) — Stretch**
 

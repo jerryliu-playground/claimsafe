@@ -1,0 +1,129 @@
+# CI (SPEC §7 Day 3 item 5).
+#   checks: types, lint, unit tests. No secrets, so it runs on every PR, forks included.
+#   evals:  npm run eval with ANTHROPIC_API_KEY. On main pushes it uploads the result as the
+#           baseline; on PRs it compares against the latest successful main run and keeps one
+#           PR comment up to date. Skipped (with a notice) when the secret is not available.
+# `npm run build` is left to Vercel's preview build: prerendering /lumiprex needs Contentful
+# secrets that CI does not hold.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.head_ref || github.ref }}
+  # Cancel superseded PR runs, but never a main run: it produces the eval baseline.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Types, lint, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  evals:
+    name: Evals
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # download the main baseline artifact
+      pull-requests: write # the eval comment
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Skip without the API key
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice title=Evals skipped::ANTHROPIC_API_KEY is not available (a PR from a fork, or the secret is not set)."
+
+      - uses: actions/checkout@v7
+        if: env.HAS_KEY == 'true'
+      - uses: actions/setup-node@v7
+        if: env.HAS_KEY == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: env.HAS_KEY == 'true'
+        run: npm ci
+
+      - name: Download the main baseline
+        if: env.HAS_KEY == 'true' && github.event_name == 'pull_request'
+        run: |
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+            --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)
+          if [ -z "$run_id" ]; then
+            echo "No successful main run yet; the comment will say so."
+          elif ! gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name eval-results --dir .eval-main; then
+            echo "Main run $run_id has no eval-results artifact; the comment will say so."
+          fi
+
+      - name: Run evals
+        id: eval
+        if: env.HAS_KEY == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set +e
+          if [ -f .eval-main/latest.json ]; then
+            npm run eval -- --main .eval-main/latest.json
+          else
+            npm run eval
+          fi
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Job summary
+        if: env.HAS_KEY == 'true' && hashFiles('evals/results/latest.md') != ''
+        run: cat evals/results/latest.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the main baseline
+        if: env.HAS_KEY == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('evals/results/latest.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-results
+          path: evals/results/latest.json
+          retention-days: 90
+
+      - name: Comment on the PR
+        if: env.HAS_KEY == 'true' && github.event_name == 'pull_request' && hashFiles('evals/results/latest.md') != ''
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          marker='<!-- claimsafe-evals -->'
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@evals/results/latest.md > /dev/null
+            echo "Updated eval comment $id"
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@evals/results/latest.md > /dev/null
+            echo "Posted eval comment"
+          fi
+
+      - name: Fail on the eval result
+        if: env.HAS_KEY == 'true' && steps.eval.outputs.code != '0'
+        run: |
+          case "${{ steps.eval.outputs.code }}" in
+            1) echo "::error title=Evals::A threshold was missed (see the PR comment or job summary)." ;;
+            2) echo "::error title=Evals::Infrastructure error (API or missing key): not a regression, but no result." ;;
+            *) echo "::error title=Evals::npm run eval exited ${{ steps.eval.outputs.code }}." ;;
+          esac
+          exit 1

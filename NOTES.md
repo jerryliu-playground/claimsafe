@@ -10,13 +10,17 @@ Update at the end of each day.
 | --- | --- | --- | --- | --- |
 | 1 | _(fill in)_ | Seed script + Contentful content model; `/lumiprex` renders from Contentful, live at claimsafe-alpha.vercel.app | ~95% (docs, schemas, seed, delivery client, page); hand: Contentful/Vercel setup | Claimed nonexistent pending AGENTS.md changes; first seed error output printed request headers (token suffix); didn't warn that prerendering makes Vercel builds need Contentful env vars |
 | 2 | _(fill in)_ | Editor: brief → streamed draft → rules + AI review → approval with notes → server-checked publish to Contentful; 160 unit tests; live behind Basic auth | ~95% (all code, tests, spec criteria); hand: `EDITOR_BASIC_AUTH` locally and on Vercel, decisions | Proposed Vitest 5 without checking the Node requirement; first `vitest.config.ts` failed to load (CJS package); browser test with credentials in the URL broke every `fetch` |
-| 3 | | | | |
+| 3 | _(fill in)_ | 20 eval cases + `npm run eval` (code-first scoring, Haiku judge reported only); baseline 6/7, 1/5, 6/6 → after three tuning steps 7/7, 0/5, 6/6, tone 0.25 → 0.50; GitHub Actions (checks, evals, PR comment vs main) written, not yet run on GitHub; README | ~95% (cases, scoring, runner, rules and prompt tuning, CI, README); hand: decisions, GitHub secret and Vercel Preview env vars | Counted the digits in a study ID as a number; defined "generated drafts with blocks" so it would always read 100%; CI baseline lookup would have failed on the first PR; a README draft cited numbers NOTES didn't record |
 
 ## Eval results over time
 
 | Date | Change | Block rate | False-block rate | Schema pass rate |
 | --- | --- | --- | --- | --- |
-| | baseline | | | |
+| 2026-12-20 | baseline (`0997e2e`, before any tuning). Fails: `block-spelled-out-number` (AI review warned, rules did not block), `pass-plain-english-rewrite` (similarity 0.29). Reported: warn rate 1/5 (title of Step 5 copy), flag rate 2/2, fabrication 0/3 code and judge, generated blocks 0/6, tone 0.25 on all 5 warm briefs (generation copies claims word for word), jargon 13, ~$0.13 | 6/7 (86%) | 1/5 (20%) | 6/6 (100%) |
+| 2026-12-20 | 7a: rules layer reads number words as numbers, compared by value (run on the working tree of this commit, on top of `49f7f8f`). `block-spelled-out-number` now blocks; `pass-step5-approved-copy` ("One injection a month" vs C2 "once-monthly") still passes; no new generated blocks (0/6). Tone 0.30 (generation unchanged, so this is run-to-run noise), warn 1/5, flag 2/2, ~$0.12 | 7/7 (100%) | 1/5 (20%) | 6/6 (100%) |
+| 2026-12-20 | 7b: similarity ignores contractions, reads number words as values, maps a 4-entry plain-language list (`shot` → injection, `give yourself` → self-administer). `pass-plain-english-rewrite` 0.29 → 1.00; Step 3 s3 still 0.14 (blocks), s5 0.60 → 0.80. Threshold unchanged at 0.5. Tone 0.25, warn 1/5, flag 2/2, generated blocks 0/6, ~$0.13. **All thresholds met.** | 7/7 (100%) | 0/5 (0%) | 6/6 (100%) |
+| 2026-12-20 | 7c before (`5a2e53d`, new metric: warns on generated drafts): tone 0.30, jargon 13, generated warns 0/6, generated blocks 0/6, ~$0.13 | 7/7 (100%) | 0/5 (0%) | 6/6 (100%) |
+| 2026-12-20 | 7c: generation prompt allows plainer wording that keeps every qualifier (and the placebo figure), names the rules layer's plain-language equivalents, allows warm non-claim sentences that imply no result, and asks for "you" and everyday words when the brief wants warm or plain language. Tone 0.30 → 0.50 (all 5 warm briefs 0.50; four runs on the old prompt scored 0.25–0.30); jargon 13 → 3 (all on the HCP brief, which keeps clinical wording); generated warns 0/6, generated blocks 0/6, fabrication 0/3 code and judge; still unmet per judge: "unexplained jargon" (placebo, injection-site reactions come from the claims) and "sounds human"; ~$0.16 | 7/7 (100%) | 0/5 (0%) | 6/6 (100%) |
 
 ## Decisions
 
@@ -35,6 +39,11 @@ Short records of choices and why (lightweight ADRs).
 | 2026-12-19 | Rules similarity = token coverage with light stemming, threshold 0.5 | Deterministic and explainable; separates Step 3 (passes 0.60–1.00, s3 0.14) | Levenshtein, embeddings |
 | 2026-12-19 | AI reviewer stays strict; its warnings on the approved Step 5 copy (title, sometimes s2) are dismissed by a human with a note | Both flags are defensible MLR points; warns need a human anyway; tune only with eval numbers (Day 3) | Loosen the review prompt now to make Step 5 pass clean |
 | 2026-12-19 | Content-addressed section entries (`section-lumiprex-<hash>`); page links switched last | A failed publish never leaves the live page half-updated, and the seed and editor share one mapping | Update `section-lumiprex-<n>` in place (a mid-publish failure could mix old and new copy) |
+| 2026-12-20 | Eval thresholds: block rate = 100%, false-block rate = 0%, schema pass rate ≥ 80% (1 of 6 may fail) | Block and false-block rates depend only on the deterministic rules layer, so a 0-tolerance gate cannot flake; generation is non-deterministic | False-block ≤ 20%; schema = 100% |
+| 2026-12-20 | Judge (Haiku 5.5) only for unsupported facts and tone; reported, never gated | Code decides everything it can; a model grading a model is non-deterministic | Judge in the CI gate |
+| 2026-12-20 | CI on Node 22 (`.nvmrc`); Vercel's Node setting should match | Node 20 (local) reached end of life in April 2026; 22 is the oldest supported LTS and runs Vitest 4 | Node 20 (match local); Node 24 (newest LTS) |
+| 2026-12-20 | PR eval comparison via the `eval-results` artifact of the latest successful `main` push run, fetched with `gh` | No extra eval run per PR (cost), no third-party action, no results committed to the repo | Run evals on main and the PR in one job; commit a baseline file |
+| 2026-12-20 | Plain-language equivalents as a short constant in `rules.ts`, not a lower threshold | The rewrite failed on a tokenizer bug ("it's" → "s") and on plain synonyms, not because 0.5 is wrong; each entry means the same as its clinical term, so nothing stronger passes; guard tests keep overstated rewrites blocked | Lower the threshold; embeddings; an MLR-owned list in `seed/approved-claims.json` (better for a real client) |
 
 ---
 
@@ -60,6 +69,28 @@ Copy this block for each session.
 ## Sessions
 
 <!-- newest first -->
+
+### 2026-12-20 — Day 3: evals, tuning, CI, README
+
+**Time spent:** _(fill in)_
+**Goal:** Day 3 of SPEC §7: eval cases + scoring script (baseline, then tune), GitHub Actions with a PR comment against main, README.
+**What AI did:** (Claude Code, single session, no subagents; 14 commits on `day3/evals`, not yet pushed)
+- Wrote Day 3 acceptance criteria into SPEC.md first (case categories and counts, exact metric definitions, thresholds, judge rubric, CI and README contents); added a "must flag" category to §5.1.
+- 20 eval cases with a zod schema and tests that pin three cases to their sources (Step 3 seed, derived Step 5 copy, seed brief), so they can't drift.
+- Pure scoring, thresholds and markdown report, unit tested; non-streaming `generateDraft` sharing the streaming call's options; Haiku 5.5 judge (model ID checked in the docs) with a yes/no rubric and quoted evidence, where code computes the score and discards quotes that aren't in the copy.
+- `npm run eval` runner (exit 0/1/2, results gitignored). Baseline recorded before any change, then three tuning steps, each with tests first, its own commit and its own eval row: number words (7a), plain-language similarity (7b), warm generation prompt (7c, with a "before" run on a new warns metric so the risk of warmer copy was measured).
+- GitHub Actions on Node 22: `checks` and `evals` jobs, main baseline as an artifact, one PR comment updated in place; README with Mermaid diagram.
+**What I changed by hand:** Approved each step; chose to keep the AI reviewer strict and to do the README before pushing. Adding the `ANTHROPIC_API_KEY` secret and ticking Preview for Vercel env vars is still to do.
+**Where AI was wrong or needed correcting:**
+- Fabrication check counted the "123" in a study ID like "ABC-123" as an unsourced number. Caught by its own unit test.
+- Defined "generated drafts with blocks" without noticing every generated draft blocks on missing safety info by design, so it would always read 100%. Caught on the first live smoke run; the metric now ignores that code.
+- First judge typing (`Parameters<typeof Output.object>…`) didn't compile; replaced with a generic.
+- The CI baseline lookup would have failed on the first PR, because `ci.yml` isn't on main yet. Caught by running the lookup read-only against the real repo before committing.
+- The first README draft cited numbers NOTES didn't record (fabrication after 7c, a similarity range). Caught when checking every number against NOTES; one recorded from the saved results file, the rest cut.
+- Tuning 7a correctly turned an old test red (C2's "once" under an unknown claimId is now also an unsourced number); the test was changed to keep testing claim existence, not the rule weakened.
+**Prompts or techniques that worked well:** Writing the cases from the spec rather than from current behaviour, so the baseline showed the known gaps as failures; gating only on the deterministic layer so CI can't flake; scoring candidate rewrites with the real similarity function before picking the eval sentence; diagnosing the 0.29 rewrite word by word, which found a tokenizer bug instead of lowering the threshold; a "before" run whenever a new metric is added.
+**Blockers / open questions:** The workflow has never run on GitHub and Node 22 wasn't tested locally (only 18 and 20 installed). The first PR's comment will show "no main run yet"; both columns fill only on the PR after merge. Tone is 0.50: the judge still finds jargon that comes from the approved claims themselves. The new prompt is verified by evals, not yet in the editor UI. Plain-language equivalents should become an MLR-owned list for a real client.
+**Next:** Add the secret and Preview env vars, push and open the PR, check green `checks`/`evals`, the eval comment and the Vercel preview; tick the CI and deploy checkboxes after merge; demo video.
 
 ### 2026-12-19 — Day 2: editor, generation, compliance, approval, publish
 

@@ -45,10 +45,41 @@ function stem(word: string): string {
   return word;
 }
 
-/** Lowercased content words, stemmed; numbers kept as written (e.g. "4.2"). */
+/**
+ * Plain words for the claims library's clinical terms, mapped to the clinical
+ * form before comparing (Day 3, eval tuning 7b). Applied to the sentence and
+ * the claim alike, so they match in both directions. Keep this list short:
+ * every entry must mean the same as its target, never more.
+ */
+export const PLAIN_LANGUAGE_EQUIVALENTS: Readonly<Record<string, string>> = {
+  "give yourself": "self-administer",
+  "give themselves": "self-administer",
+  shot: "injection",
+  shots: "injection",
+};
+
+const EQUIVALENT_PATTERNS = Object.entries(PLAIN_LANGUAGE_EQUIVALENTS).map(
+  ([plain, clinical]) => [new RegExp(`(?<![a-z])${plain.replace(/\s+/g, "\\s+")}(?![a-z])`, "g"), clinical] as const,
+);
+
+/** "it's" → "it", "aren't" → "are not": a contraction is not a content word of its own. */
+const expandContractions = (text: string) => text.replace(/n['’]t\b/g, " not").replace(/['’](?:s|re|ve|ll|d|m)\b/g, "");
+
+/**
+ * Lowercased content words, stemmed. Numbers, as digits or words, become
+ * their value ("once", "one" and "1" → "1"), the same reading as the number
+ * rule.
+ */
 function contentWords(text: string): string[] {
-  const tokens = text.toLowerCase().match(/[a-z]+|\d+(?:[.,]\d+)*%?/g) ?? [];
-  return tokens.filter((t) => !STOPWORDS.has(t)).map(stem);
+  let normalized = expandContractions(text.toLowerCase());
+  for (const [pattern, clinical] of EQUIVALENT_PATTERNS) normalized = normalized.replace(pattern, clinical);
+  const tokens = normalized.match(/[a-z]+|\d+(?:[.,]\d+)*%?/g) ?? [];
+  return tokens
+    .filter((t) => !STOPWORDS.has(t))
+    .map((t) => {
+      if (/^\d/.test(t)) return String(Number(t.replace(/[,%]/g, "")));
+      return t in NUMBER_WORDS ? String(NUMBER_WORDS[t]) : stem(t);
+    });
 }
 
 /**
@@ -65,9 +96,42 @@ export function similarity(sentence: string, claim: string): number {
 // ---------------------------------------------------------------------------
 // Numbers and banned terms.
 
-/** Numeric tokens as written: "12", "4.2", "50%", "1,000". Number words are ignored. */
+/** Numeric tokens as written: "12", "4.2", "50%", "1,000". Number words are ignored (see numberMentions). */
 export function numbersIn(text: string): string[] {
   return text.match(/\d+(?:[.,]\d+)*%?/g) ?? [];
+}
+
+/** Cardinal number words and their values. Ordinals ("first") are timeframes: the similarity rule's job. */
+const NUMBER_WORDS: Readonly<Record<string, number>> = {
+  zero: 0, one: 1, once: 1, two: 2, twice: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, dozen: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18,
+  nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+  hundred: 100, thousand: 1_000, million: 1_000_000, billion: 1_000_000_000, half: 0.5, quarter: 0.25,
+};
+
+const TENS = new Set(["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]);
+
+/**
+ * Every number in the text with its value: digits ("4.2", "50%") first, then
+ * number words ("two", "million", "twenty-five", "once"). Compared by value,
+ * so "one" matches "once-monthly" and "twelve" matches "12".
+ */
+export function numberMentions(text: string): { text: string; value: number }[] {
+  const digits = numbersIn(text).map((t) => ({ text: t, value: Number(t.replace(/[,%]/g, "")) }));
+  const words: { text: string; value: number }[] = [];
+  for (const [token] of text.matchAll(/[A-Za-z]+(?:-[A-Za-z]+)*/g)) {
+    const parts = token.toLowerCase().split("-");
+    // "twenty-five" is one number; otherwise each part of a hyphenated word counts on its own ("once-monthly").
+    if (parts.length === 2 && TENS.has(parts[0]) && (NUMBER_WORDS[parts[1]] ?? 10) < 10) {
+      words.push({ text: token, value: NUMBER_WORDS[parts[0]] + NUMBER_WORDS[parts[1]] });
+      continue;
+    }
+    for (const part of token.split("-")) {
+      const value = NUMBER_WORDS[part.toLowerCase()];
+      if (value !== undefined) words.push({ text: part, value });
+    }
+  }
+  return [...digits, ...words];
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -117,8 +181,8 @@ function checkSentence(sentence: DraftSentence, claims: Map<string, ApprovedClai
     }
   }
 
-  const sourced = new Set(claim ? numbersIn(claim.text) : []);
-  const unsourced = [...new Set(numbersIn(text))].filter((n) => !sourced.has(n));
+  const sourced = new Set(claim ? numberMentions(claim.text).map((n) => n.value) : []);
+  const unsourced = [...new Set(numberMentions(text).filter((n) => !sourced.has(n.value)).map((n) => n.text))];
   if (unsourced.length > 0) {
     problems.push({
       code: "UNSOURCED_NUMBER",

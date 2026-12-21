@@ -1,7 +1,7 @@
 import "server-only";
 import { DraftSchema, type Draft, type Finding } from "../schema";
 import { getClaimsLibrary } from "./library";
-import { reviewDraft } from "./review";
+import { reviewDraft, type ReviewOptions } from "./review";
 import { checkRules } from "./rules";
 
 export type CheckResult =
@@ -13,7 +13,7 @@ export type CheckResult =
  * AI review layer. Server-only; this is the result that counts. Expected
  * failures come back as values.
  */
-export async function checkDraft(raw: unknown): Promise<CheckResult> {
+export async function checkDraft(raw: unknown, options: ReviewOptions = {}): Promise<CheckResult> {
   const parsed = DraftSchema.safeParse(raw);
   if (!parsed.success) {
     return {
@@ -24,6 +24,6 @@ export async function checkDraft(raw: unknown): Promise<CheckResult> {
   }
   const draft = parsed.data;
   const library = getClaimsLibrary();
-  const findings = [...checkRules(draft, library), ...(await reviewDraft(draft, library))];
+  const findings = [...checkRules(draft, library), ...(await reviewDraft(draft, library, options))];
   return { ok: true, draft, findings };
 }

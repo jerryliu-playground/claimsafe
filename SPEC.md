@@ -452,7 +452,21 @@ Three days for the MVP, an optional fourth for stretch items. Every day ends wit
 
 **Day 4 (optional) — Stretch**
 
-- [ ] Pick one or two of: Lighthouse CI, axe, PR review
+- [ ] Lighthouse and axe results on PRs (item 1 below)
+- [ ] Audit log (next; storage to be decided)
+
+#### Day 4 acceptance criteria
+
+**1. Lighthouse and axe on PRs (`quality/`, `npm run quality`)**
+
+- `npm run quality` builds the app, starts the production server on a free local port, runs axe and Lighthouse against it, prints a summary, writes `quality/results/latest.{json,md}` (gitignored) and stops the server. Exit 0: gates met; 1: a gate missed; 2: infrastructure error (no result), the same codes as `npm run eval`.
+- It uses the installed Google Chrome (present on GitHub's Ubuntu runners), so no browser download.
+- The server under test cannot spend credits or publish: `ANTHROPIC_API_KEY` and `CONTENTFUL_MANAGEMENT_TOKEN` are blanked and `EDITOR_BASIC_AUTH` is a throwaway value generated per run. The AI review therefore reports `AI_REVIEW_UNAVAILABLE`, which keeps the editor's findings deterministic.
+- **axe** checks `/`, `/lumiprex`, `/editor` and `/editor` with the sample draft loaded and checked, each at 1280px and 375px wide, in light and dark color schemes (16 scans). Rules: WCAG 2.0, 2.1 and 2.2, levels A and AA. **Gate: 0 violations.** Results axe cannot decide ("needs review") are reported, not gated.
+- **Lighthouse** (mobile emulation, its default throttling) runs `/` and `/lumiprex` 3 times each and takes the median of each value. **Gate: accessibility score >= 95.** Performance score, LCP, CLS and total blocking time (the lab stand-in for INP) are reported, not gated: shared CI machines are too noisy.
+- A page that did not load as expected (wrong status, or its key content is missing) is an infrastructure error, never a clean result.
+- Scoring and the markdown report are pure and unit tested, including a missed gate and an infrastructure error.
+- GitHub Actions: a `quality` job runs after `checks` on PRs and `main` pushes, with only the read-only secrets `CONTENTFUL_SPACE_ID` and `CONTENTFUL_DELIVERY_TOKEN`. It keeps one PR comment up to date, separate from the evals comment, and is skipped with a notice when the secrets are missing (fork PRs).
 
 ### Working method
 
@@ -477,6 +491,6 @@ The biggest risk is building too much and finishing nothing properly. Rule: no s
 
 - [ ] Project name (ClaimSafe is a working title) and fictional drug name
 - [ ] Public or private repo (public recommended)
-- [ ] Which stretch items to pick for Day 4
+- [x] Which stretch items to pick for Day 4: Lighthouse and axe first, then the audit log
 - [ ] Editor access control: default is HTTP Basic auth via `EDITOR_BASIC_AUTH` (Day 2 item 1); auth beyond that stays out of scope
 - [x] Publish target: the seeded `page-lumiprex` entry is updated in place, so the editor overwrites the seed copy (re-running `npm run seed` restores it). Section entries are content-addressed (`section-lumiprex-<hash>`): publishing writes new sections first and switches the page's links last, so a failed publish never changes the live page. Superseded sections stay in Contentful, unlinked

@@ -30,7 +30,8 @@ flowchart TD
   S --> R
   E["npm run eval<br/>20 cases, generateDraft + checkDraft,<br/>Haiku 5.5 judge for tone and facts"] -.-> C
   E -.-> M
-  G["GitHub Actions on every PR<br/>checks: typecheck, lint, unit tests<br/>evals: npm run eval + PR comment vs main"] -.-> E
+  G["GitHub Actions on every PR<br/>checks: typecheck, lint, unit tests<br/>evals: npm run eval + PR comment vs main<br/>quality: axe + Lighthouse + PR comment"] -.-> E
+  G -.-> L
 ```
 
 ### How a draft flows
@@ -55,6 +56,7 @@ The full list, with alternatives, is in [NOTES.md → Decisions](NOTES.md#decisi
 - **The server re-checks before every write.** The publish guard is pure and dependency-injected, so "a blocked draft is never written" is a unit test.
 - **One zod schema per shape** (`lib/schema/`), reused for model output, forms, the eval cases and tests.
 - **Eval gates use only the deterministic layer.** Block rate and false-block rate depend only on rules, so a zero-tolerance CI gate cannot flake. The judge model is reported, never gated.
+- **Accessibility gates, performance informs.** Any WCAG A/AA violation found by axe fails the PR. Lighthouse performance is reported only, because shared CI machines are too noisy to gate on.
 - **PRs compare against `main` without re-running main.** CI downloads the `eval-results` artifact from the latest successful `main` run.
 
 ## Evals
@@ -145,8 +147,9 @@ Fill in `.env.local`: `ANTHROPIC_API_KEY`, the four `CONTENTFUL_*` values and, o
 | `npm test` | Vitest unit tests: pure code, no network, no env vars |
 | `npm run test:coverage` | Coverage report for `lib/` |
 | `npm run eval` | The 20 eval cases. **Calls the model and costs credits** (about 35 calls, $0.12–0.16 per run so far). `-- --case <id>` runs one case |
+| `npm run quality` | Build, then axe and Lighthouse against a local production server. Needs Google Chrome; free, takes under a minute |
 
-`npm run eval` exits 0 when every threshold is met, 1 when one is missed, and 2 on an infrastructure error such as a missing key or an API failure. Results go to `evals/results/`, which is gitignored.
+`npm run eval` exits 0 when every threshold is met, 1 when one is missed, and 2 on an infrastructure error such as a missing key or an API failure. Results go to `evals/results/`, which is gitignored. `npm run quality` uses the same exit codes and writes to `quality/results/`.
 
 ## Limitations
 
@@ -155,4 +158,5 @@ Fill in `.env.local`: `ANTHROPIC_API_KEY`, the four `CONTENTFUL_*` values and, o
 - **The similarity check is lexical.** A rewrite that changes meaning with the same words could pass; the AI review and the human are the backstop, and the equivalents list must stay short and reviewed.
 - **The AI layers are non-deterministic.** The reviewer and the judge can give different answers on the same input, so they're never gated.
 - **Small eval set.** 20 cases measure known gaps; they don't prove the absence of others.
+- **Automated accessibility checks find only some problems.** axe cannot judge everything (it lists what it could not decide), and no screen reader testing was done.
 - **No webhook revalidation.** Published changes appear on `/lumiprex` within about a minute.

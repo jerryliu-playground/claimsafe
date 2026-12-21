@@ -10,7 +10,7 @@ Update at the end of each day.
 | --- | --- | --- | --- | --- |
 | 1 | _(fill in)_ | Seed script + Contentful content model; `/lumiprex` renders from Contentful, live at claimsafe-alpha.vercel.app | ~95% (docs, schemas, seed, delivery client, page); hand: Contentful/Vercel setup | Claimed nonexistent pending AGENTS.md changes; first seed error output printed request headers (token suffix); didn't warn that prerendering makes Vercel builds need Contentful env vars |
 | 2 | _(fill in)_ | Editor: brief → streamed draft → rules + AI review → approval with notes → server-checked publish to Contentful; 160 unit tests; live behind Basic auth | ~95% (all code, tests, spec criteria); hand: `EDITOR_BASIC_AUTH` locally and on Vercel, decisions | Proposed Vitest 5 without checking the Node requirement; first `vitest.config.ts` failed to load (CJS package); browser test with credentials in the URL broke every `fetch` |
-| 3 | _(fill in)_ | 20 eval cases + `npm run eval` (code-first scoring, Haiku judge reported only); baseline 6/7, 1/5, 6/6 → after three tuning steps 7/7, 0/5, 6/6, tone 0.25 → 0.50; GitHub Actions (checks, evals, PR comment vs main) written, not yet run on GitHub; README | ~95% (cases, scoring, runner, rules and prompt tuning, CI, README); hand: decisions, GitHub secret and Vercel Preview env vars | Counted the digits in a study ID as a number; defined "generated drafts with blocks" so it would always read 100%; CI baseline lookup would have failed on the first PR; a README draft cited numbers NOTES didn't record |
+| 3 | _(fill in)_ | 20 eval cases + `npm run eval` (code-first scoring, Haiku judge reported only); baseline 6/7, 1/5, 6/6 → after three tuning steps 7/7, 0/5, 6/6, tone 0.25 → 0.50; GitHub Actions (checks, evals, PR comment vs main); README; merged and live | ~95% (cases, scoring, runner, rules and prompt tuning, CI, README); hand: decisions, GitHub secret, Vercel verification code | Counted the digits in a study ID as a number; defined "generated drafts with blocks" so it would always read 100%; CI baseline lookup would have failed on the first PR; a README draft cited numbers NOTES didn't record; typecheck only passed locally because of a leftover `.next` |
 
 ## Eval results over time
 
@@ -74,13 +74,14 @@ Copy this block for each session.
 
 **Time spent:** _(fill in)_
 **Goal:** Day 3 of SPEC §7: eval cases + scoring script (baseline, then tune), GitHub Actions with a PR comment against main, README.
-**What AI did:** (Claude Code, single session, no subagents; 14 commits on `day3/evals`, not yet pushed)
+**What AI did:** (Claude Code, single session, no subagents; 15 commits on `day3/evals`, merged as PR #1, `db80c45`)
 - Wrote Day 3 acceptance criteria into SPEC.md first (case categories and counts, exact metric definitions, thresholds, judge rubric, CI and README contents); added a "must flag" category to §5.1.
 - 20 eval cases with a zod schema and tests that pin three cases to their sources (Step 3 seed, derived Step 5 copy, seed brief), so they can't drift.
 - Pure scoring, thresholds and markdown report, unit tested; non-streaming `generateDraft` sharing the streaming call's options; Haiku 5.5 judge (model ID checked in the docs) with a yes/no rubric and quoted evidence, where code computes the score and discards quotes that aren't in the copy.
 - `npm run eval` runner (exit 0/1/2, results gitignored). Baseline recorded before any change, then three tuning steps, each with tests first, its own commit and its own eval row: number words (7a), plain-language similarity (7b), warm generation prompt (7c, with a "before" run on a new warns metric so the risk of warmer copy was measured).
 - GitHub Actions on Node 22: `checks` and `evals` jobs, main baseline as an artifact, one PR comment updated in place; README with Mermaid diagram.
-**What I changed by hand:** Approved each step; chose to keep the AI reviewer strict and to do the README before pushing. Adding the `ANTHROPIC_API_KEY` secret and ticking Preview for Vercel env vars is still to do.
+- Opened PR #1 and diagnosed its failures from the CI and Vercel logs; made the six Vercel env vars available to Preview in the browser pane, on request, without seeing or typing any value.
+**What I changed by hand:** Approved each step; chose to keep the AI reviewer strict and to do the README before pushing. Added the `ANTHROPIC_API_KEY` Actions secret; entered Vercel's emailed verification code for the preview redeploy; approved the merge.
 **Where AI was wrong or needed correcting:**
 - Fabrication check counted the "123" in a study ID like "ABC-123" as an unsourced number. Caught by its own unit test.
 - Defined "generated drafts with blocks" without noticing every generated draft blocks on missing safety info by design, so it would always read 100%. Caught on the first live smoke run; the metric now ignores that code.
@@ -88,9 +89,11 @@ Copy this block for each session.
 - The CI baseline lookup would have failed on the first PR, because `ci.yml` isn't on main yet. Caught by running the lookup read-only against the real repo before committing.
 - The first README draft cited numbers NOTES didn't record (fabrication after 7c, a similarity range). Caught when checking every number against NOTES; one recorded from the saved results file, the rest cut.
 - Tuning 7a correctly turned an old test red (C2's "once" under an unknown claimId is now also an unsourced number); the test was changed to keep testing claim existence, not the rule weakened.
+- First CI run failed typecheck (`Cannot find name 'LayoutProps'`): Next generates that type into `.next/`, which existed locally and hid the problem. `npm run typecheck` now runs `next typegen` first; reproduced by moving `.next` aside. Lesson: check CI commands on a clean checkout.
 **Prompts or techniques that worked well:** Writing the cases from the spec rather than from current behaviour, so the baseline showed the known gaps as failures; gating only on the deterministic layer so CI can't flake; scoring candidate rewrites with the real similarity function before picking the eval sentence; diagnosing the 0.29 rewrite word by word, which found a tokenizer bug instead of lowering the threshold; a "before" run whenever a new metric is added.
-**Blockers / open questions:** The workflow has never run on GitHub and Node 22 wasn't tested locally (only 18 and 20 installed). The first PR's comment will show "no main run yet"; both columns fill only on the PR after merge. Tone is 0.50: the judge still finds jargon that comes from the approved claims themselves. The new prompt is verified by evals, not yet in the editor UI. Plain-language equivalents should become an MLR-owned list for a real client.
-**Next:** Add the secret and Preview env vars, push and open the PR, check green `checks`/`evals`, the eval comment and the Vercel preview; tick the CI and deploy checkboxes after merge; demo video.
+**Blockers / open questions:** The `evals` job is green when the API key is missing (by design, for fork PRs), so the PR comment, not the green check, proves the evals ran. Tone is 0.50: the judge still finds jargon that comes from the approved claims themselves. The new prompt is verified by evals, not yet in the editor UI. Plain-language equivalents should become an MLR-owned list for a real client.
+**Deployed:** `db80c45` on https://claimsafe-alpha.vercel.app: `/` and `/lumiprex` 200; `/editor` and `POST /api/generate` 401 without a login. Main's CI run passed (7/7, 0/5, 6/6, ~$0.17) and uploaded the first `eval-results` baseline.
+**Next:** Generate a warm-brief draft in the live editor; demo video; then pick Day 4 stretch items.
 
 ### 2026-12-19 — Day 2: editor, generation, compliance, approval, publish
 

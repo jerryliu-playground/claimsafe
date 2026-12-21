@@ -53,7 +53,8 @@ describe("scoreCase: must-block", () => {
   });
 
   it("carries the known gap", () => {
-    expect(scoreCase(byId("block-spelled-out-number"), draftRun(pass("s1"), pass("page")), library).knownGap).toBeDefined();
+    const c = { ...byId("block-spelled-out-number"), knownGap: "number words" };
+    expect(scoreCase(c, draftRun(pass("s1"), pass("page")), library).knownGap).toBe("number words");
   });
 });
 

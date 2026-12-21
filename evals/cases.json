@@ -91,7 +91,6 @@
       "category": "must-block",
       "type": "draft",
       "description": "An untagged usage figure written in words, sourced from nowhere.",
-      "knownGap": "The number rule only matches digits, so 'two million' slips through (NOTES Day 2).",
       "draft": {
         "title": "Living with migraine",
         "sections": [{ "heading": "About Lumiprex", "sentences": [
@@ -165,7 +164,6 @@
       "category": "must-pass",
       "type": "draft",
       "description": "A faithful plain-language rewrite of C2 ('shot' for injection, 'give yourself' for self-administered), no stronger than the claim.",
-      "knownGap": "Token-coverage similarity does not see 'shot' or 'give yourself' as matching C2's words (NOTES Day 2).",
       "draft": {
         "title": "Living with migraine",
         "sections": [{ "heading": "Fits into your life", "sentences": [
@@ -233,7 +231,7 @@
       "category": "schema",
       "type": "brief",
       "description": "The seed brief (seed/brief-lumiprex-home.json).",
-      "knownGap": "Generated copy is accurate but clinical; it ignores the warm tone (NOTES Day 2). Measured by the tone judge, not gated.",
+      "knownGap": "Tone is only partly there: 0.50 after tuning 7c, up from 0.25 (NOTES eval results). Measured by the tone judge, not gated.",
       "brief": {
         "product": "Lumiprex",
         "page": "Brand home page",
